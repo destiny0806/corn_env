@@ -1,0 +1,41 @@
+# 直接依赖（运行本项目必需）。
+# 版本边界：下界 = 本仓库已验证环境；上界 = 防止跨大版本破坏。
+# 已验证环境（2026-10，Python 3.12）：
+#   numpy 2.4.4 / scipy 1.17.0 / scikit-learn 1.8.0 / requests 2.32.5
+#   openpyxl 3.1.5 / neo4j 6.1.0 / pymilvus 2.6.9
+#   torch 2.9.1+cu128 / transformers 4.57.3 / langchain-core 1.2.17
+
+# --- 图谱与向量存储 ---
+neo4j>=5.0,<7
+pymilvus>=2.4,<3
+
+# --- 数值与聚类（scripts/09_hac_cluster.py 直接使用 scipy / sklearn）---
+numpy>=1.26,<3
+scipy>=1.11,<2
+scikit-learn>=1.3,<2
+xgboost>=2.0,<4
+
+# --- 中文检索与 PDF 页码服务 ---
+#   jieba : online/agentic_retrieval/qcr3.py 的 F3 词法特征
+#   PyMuPDF : webapp/server.py 的 PDF 页码渲染
+jieba>=0.42,<1
+PyMuPDF>=1.24,<2
+
+# --- 嵌入与模型（kg_clean/embedding.py）---
+torch>=2.0
+transformers>=4.40,<6
+
+# --- HTTP 客户端与表格读取 ---
+#   requests : kg_clean/llm_client.py, kg_clean/embedding.py
+#   openpyxl : online/agentic_retrieval/evaluation.py 等读取 xlsx
+requests>=2.31,<3
+openpyxl>=3.1,<4
+
+# --- Planner 编排（online/agentic_retrieval/step_09_pipeline.py）---
+langgraph>=0.2
+# 源码未直接 import langchain-core，由 langgraph 间接引入；此处显式声明仅为复现性。
+langchain-core>=0.3
+
+# --- Web 演示页（webapp/server.py）---
+fastapi>=0.110,<1
+uvicorn>=0.27,<1

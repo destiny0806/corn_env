@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "mode": "historical_replay",
+  "location": {
+    "name": "河南省周口市",
+    "admin1": "河南省",
+    "admin2": "周口市",
+    "latitude": 33.625,
+    "longitude": 114.697
+  },
+  "scenario_date": "2026-07-28",
+  "source": "Open-Meteo 天气数据",
+  "source_url": "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=33.625&longitude=114.697&start_date=2026-07-27&end_date=2026-07-31&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,relative_humidity_2m_mean,wind_speed_10m_max&timezone=Asia%2FShanghai",
+  "license": "CC BY 4.0",
+  "retrieved_at": "2026-10-27T00:00:00+08:00",
+  "timezone": "Asia/Shanghai",
+  "temporal_resolution": "daily",
+  "note": "天气数据与日期来源随响应保留。",
+  "units": {
+    "temperature": "°C",
+    "humidity": "%",
+    "precipitation": "mm",
+    "wind_speed": "m/s"
+  },
+  "days": [
+    {
+      "date": "2026-07-27",
+      "weather_code": 95,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 33.4,
+      "temperature_min_c": 24.5,
+      "temperature_avg_c": 28.95,
+      "humidity_pct": 85,
+      "precipitation_mm": 7.8,
+      "precipitation_probability_pct": 86,
+      "wind_speed_ms": 6.53,
+      "wind_speed_max_ms": 6.53
+    },
+    {
+      "date": "2026-07-28",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 29.3,
+      "temperature_min_c": 24.0,
+      "temperature_avg_c": 26.65,
+      "humidity_pct": 90,
+      "precipitation_mm": 38.6,
+      "precipitation_probability_pct": 100,
+      "wind_speed_ms": 3.97,
+      "wind_speed_max_ms": 3.97
+    },
+    {
+      "date": "2026-07-29",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 29.9,
+      "temperature_min_c": 24.8,
+      "temperature_avg_c": 27.35,
+      "humidity_pct": 90,
+      "precipitation_mm": 34.2,
+      "precipitation_probability_pct": 100,
+      "wind_speed_ms": 5.0,
+      "wind_speed_max_ms": 5.0
+    },
+    {
+      "date": "2026-07-30",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 31.6,
+      "temperature_min_c": 25.7,
+      "temperature_avg_c": 28.65,
+      "humidity_pct": 81,
+      "precipitation_mm": 7.3,
+      "precipitation_probability_pct": 83,
+      "wind_speed_ms": 5.33,
+      "wind_speed_max_ms": 5.33
+    },
+    {
+      "date": "2026-07-31",
+      "weather_code": 95,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 33.6,
+      "temperature_min_c": 27.1,
+      "temperature_avg_c": 30.35,
+      "humidity_pct": 72,
+      "precipitation_mm": 0.6,
+      "precipitation_probability_pct": 63,
+      "wind_speed_ms": 4.92,
+      "wind_speed_max_ms": 4.92
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "mode": "historical_replay",
+  "location": {
+    "name": "北京市",
+    "admin1": "北京市",
+    "admin2": "北京市",
+    "latitude": 39.89455,
+    "longitude": 116.35983
+  },
+  "scenario_date": "2026-07-28",
+  "source": "Open-Meteo 天气数据",
+  "source_url": "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=39.9042&longitude=116.4074&start_date=2026-07-27&end_date=2026-07-31&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,relative_humidity_2m_mean,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FShanghai",
+  "license": "CC BY 4.0",
+  "retrieved_at": "2026-10-27T00:00:00+08:00",
+  "timezone": "Asia/Shanghai",
+  "temporal_resolution": "daily",
+  "note": "天气数据与日期来源随响应保留。",
+  "units": {
+    "temperature": "°C",
+    "humidity": "%",
+    "precipitation": "mm",
+    "wind_speed": "m/s"
+  },
+  "days": [
+    {
+      "date": "2026-07-27",
+      "weather_code": 51,
+      "condition_day": "小雨",
+      "condition_night": null,
+      "temperature_max_c": 32.7,
+      "temperature_min_c": 24.9,
+      "temperature_avg_c": 28.8,
+      "humidity_pct": 75,
+      "precipitation_mm": 0.8,
+      "precipitation_probability_pct": 47,
+      "wind_speed_ms": 3.32,
+      "wind_speed_max_ms": 3.32
+    },
+    {
+      "date": "2026-07-28",
+      "weather_code": 51,
+      "condition_day": "小雨",
+      "condition_night": null,
+      "temperature_max_c": 35.0,
+      "temperature_min_c": 26.1,
+      "temperature_avg_c": 30.55,
+      "humidity_pct": 66,
+      "precipitation_mm": 1.1,
+      "precipitation_probability_pct": 42,
+      "wind_speed_ms": 3.46,
+      "wind_speed_max_ms": 3.46
+    },
+    {
+      "date": "2026-07-29",
+      "weather_code": 95,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 34.8,
+      "temperature_min_c": 26.9,
+      "temperature_avg_c": 30.85,
+      "humidity_pct": 66,
+      "precipitation_mm": 2.7,
+      "precipitation_probability_pct": 71,
+      "wind_speed_ms": 4.87,
+      "wind_speed_max_ms": 4.87
+    },
+    {
+      "date": "2026-07-30",
+      "weather_code": 80,
+      "condition_day": "阵雨",
+      "condition_night": null,
+      "temperature_max_c": 35.4,
+      "temperature_min_c": 27.1,
+      "temperature_avg_c": 31.25,
+      "humidity_pct": 67,
+      "precipitation_mm": 3.6,
+      "precipitation_probability_pct": 82,
+      "wind_speed_ms": 3.95,
+      "wind_speed_max_ms": 3.95
+    },
+    {
+      "date": "2026-07-31",
+      "weather_code": 95,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 34.4,
+      "temperature_min_c": 27.2,
+      "temperature_avg_c": 30.8,
+      "humidity_pct": 71,
+      "precipitation_mm": 1.4,
+      "precipitation_probability_pct": 88,
+      "wind_speed_ms": 3.28,
+      "wind_speed_max_ms": 3.28
+    }
+  ]
+}

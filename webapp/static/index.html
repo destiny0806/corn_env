@@ -1,0 +1,940 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>适禾农业知识服务与管理系统</title>
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20261025-audit14" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261218-login-light-v143" />
+</head>
+<body class="auth-pending">
+  <div class="login-screen" id="loginScreen" aria-labelledby="loginTitle">
+    <div class="login-shell">
+      <section class="login-story">
+        <div class="login-story-orb orb-one"></div>
+        <div class="login-story-orb orb-two"></div>
+        <div class="login-story-grid"></div>
+        <div class="login-brand">
+          <span class="login-logo"></span>
+          <span class="login-brand-copy">
+            <b>适禾</b>
+            <small>懂情境，更懂农业</small>
+          </span>
+        </div>
+        <div class="login-story-copy">
+          <span class="login-kicker">农业专业文献 · 可追溯证据问答</span>
+          <h1 id="loginTitle">适禾农业知识<br />服务与管理系统</h1>
+          <p>围绕农业专业文献组织章节、文本块与细粒度证据，为田间问题提供有来源、可核验的辅助回答。</p>
+        </div>
+        <div class="login-features">
+          <div class="login-feature">
+            <span>01</span>
+            <div><b>证据检索</b><small>双路线召回农业文献中的有效证据</small></div>
+          </div>
+          <div class="login-feature">
+            <span>02</span>
+            <div><b>来源追溯</b><small>回答引用定位到原文、页码与支持片段</small></div>
+          </div>
+          <div class="login-feature">
+            <span>03</span>
+            <div><b>角色分权</b><small>普通用户问答检索，管理员维护知识库</small></div>
+          </div>
+        </div>
+        <p class="login-story-foot">适禾农业知识服务与管理系统 · 演示环境</p>
+      </section>
+
+      <section class="login-panel">
+        <div class="login-card">
+          <div class="login-card-head">
+            <span class="login-card-kicker">ACCOUNT ACCESS</span>
+            <h2>登录系统</h2>
+            <p>选择账号身份，输入账号与密码进入对应工作区。</p>
+          </div>
+
+          <div class="login-role-tabs" role="tablist" aria-label="选择登录身份">
+            <button class="login-role-tab active" type="button" role="tab" aria-selected="true" data-login-role="user">普通用户</button>
+            <button class="login-role-tab" type="button" role="tab" aria-selected="false" data-login-role="admin">系统管理员</button>
+          </div>
+          <p class="login-role-note" id="loginRoleNote">普通用户可访问首页、智能助手与知识图谱，不具备知识库管理权限。</p>
+
+          <form class="login-form" id="loginForm" novalidate>
+            <label class="login-field" for="loginUsername">
+              <span>账号</span>
+              <input id="loginUsername" name="username" type="text" maxlength="64" autocomplete="username" placeholder="请输入登录账号" spellcheck="false" />
+            </label>
+            <label class="login-field" for="loginPassword">
+              <span>密码</span>
+              <span class="login-password-wrap">
+                <input id="loginPassword" name="password" type="password" maxlength="256" autocomplete="current-password" placeholder="请输入登录密码" />
+                <button type="button" id="loginPasswordToggle" aria-label="显示密码">显示</button>
+              </span>
+            </label>
+            <div class="login-error" id="loginError" role="alert" hidden></div>
+            <button class="login-submit" id="loginSubmit" type="submit">
+              <span id="loginSubmitText">登录系统</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </form>
+
+          <div class="login-demo">
+            <div class="login-demo-head">
+              <b>演示账号</b>
+              <small>点击账号可快速填入用户名</small>
+            </div>
+            <div class="login-account-list" id="loginAccountList">
+              <span class="login-account-loading">正在读取演示账号…</span>
+            </div>
+            <p class="login-demo-hint">演示密码见用户手册；管理员账号可进入知识库管理与版本发布。</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo"></span>
+        <span class="brand-text">
+          <b>适禾</b>
+          <small>懂情境，更懂农业</small>
+        </span>
+      </div>
+      <nav class="topnav">
+        <button class="navbtn active" data-view="home" title="首页" aria-label="首页">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9.5v10h13v-10"/><path d="M9.5 19.5v-6h5v6"/></svg>
+          <span>首页</span>
+        </button>
+        <button class="navbtn" data-view="assistant" title="智能助手" aria-label="智能助手">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14v10H9l-4 3v-13Z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>
+          <span>智能助手</span>
+        </button>
+        <button class="navbtn" data-view="knowledge" data-access="admin" title="知识库管理" aria-label="知识库管理" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h6.2c.9 0 1.6.7 1.6 1.6v11.4H6.1c-.9 0-1.6-.7-1.6-1.6V5.5Z"/><path d="M19.5 5.5h-6.2c-.9 0-1.6.7-1.6 1.6v11.4h6.2c.9 0 1.6-.7 1.6-1.6V5.5Z"/><path d="M12.3 7.1v11.4"/></svg>
+          <span>知识库</span>
+        </button>
+        <button class="navbtn" data-view="graph" title="知识图谱" aria-label="知识图谱">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.2"/><circle cx="17.5" cy="6.5" r="2.2"/><circle cx="17.5" cy="17.5" r="2.2"/><path d="m8 11.1 7.4-3.6M8 12.9l7.4 3.6"/></svg>
+          <span>知识图谱</span>
+        </button>
+      </nav>
+      <div class="top-actions">
+        <label class="role-switch" id="roleSwitch" title="当前登录身份">
+          <span class="role-avatar" id="roleAvatar">普</span>
+          <select id="roleSelect" aria-label="当前登录身份" disabled>
+            <option value="user">普通用户</option>
+            <option value="admin">系统管理员</option>
+          </select>
+        </label>
+        <button class="logout-btn" id="logoutBtn" type="button" title="退出当前账号">退出</button>
+        <span class="status-pill" id="healthPill"><span class="dot" id="healthDot"></span><span id="healthText">检查服务</span></span>
+      </div>
+    </header>
+
+    <section id="view-home" class="view active landing home-page">
+      <div class="hero">
+        <div class="hero-copy">
+          <span class="kicker">适禾 · 懂情境更懂农业</span>
+          <h1><span class="title-line"><span>让农业建议</span></span><span class="title-line"><span>更适合真实田间</span></span></h1>
+          <p class="hero-subtitle">基于条件感知检索与多智能体协同的农业可信辅助决策助手</p>
+          <div class="hero-actions">
+            <button class="primary" id="homeCta">开始对话 →</button>
+            <button class="hero-secondary" data-home-scroll="#home-about">了解更多 ↓</button>
+          </div>
+        </div>
+        <div class="visual">
+          <div class="visual-glow"></div>
+          <div class="visual-aurora aurora-a"></div>
+          <div class="visual-aurora aurora-b"></div>
+          <div class="sun-wrap">
+            <div class="sun-rays"></div>
+            <div class="sun"></div>
+          </div>
+          <div class="cloud cloud-a"></div>
+          <div class="cloud cloud-b"></div>
+          <div class="cloud cloud-c"></div>
+          <div class="wind-lines"><i></i><i></i><i></i></div>
+          <div class="hill hill-back"></div>
+          <div class="land"></div>
+          <div class="hill hill-front"></div>
+          <div class="field-lines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <svg class="visual-corn-defs" aria-hidden="true" focusable="false"><defs><symbol id="visualCornPlant" viewBox="0 0 100 240">
+            <path d="M51 237C48 201 52 164 50 124C48 91 51 57 52 25" fill="none" stroke="#4F7E50" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M50 213C36 207 22 193 11 171C30 175 45 190 51 210Z" fill="#6F9C63"/>
+            <path d="M52 191C67 187 81 173 94 150C75 154 59 169 52 188Z" fill="#7FA970"/>
+            <path d="M50 164C37 160 24 147 15 123C32 127 45 140 51 160Z" fill="#82AD73"/>
+            <path d="M52 136C65 133 78 119 87 96C71 100 58 113 52 132Z" fill="#729D64"/>
+            <path d="M51 105C40 101 31 90 24 72C37 75 47 86 51 101Z" fill="#8AB579"/>
+            <path d="M52 82C62 79 71 69 77 53C65 56 57 66 52 78Z" fill="#77A369"/>
+            <path d="M52 27L52 11M51 19L43 7M51 20L59 6M51 15L47 3M52 17L56 2" fill="none" stroke="#6E9861" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M56 115C63 108 66 94 63 81C56 88 53 102 56 115Z" fill="#D2B46B"/>
+            <path d="M58 108C58 100 60 91 62 85" fill="none" stroke="#B49350" stroke-width="1" stroke-linecap="round"/>
+          </symbol></defs></svg>
+          <div class="visual-corn-row" aria-hidden="true">
+            <svg class="visual-corn corn-1" viewBox="0 0 100 240"><use href="#visualCornPlant"></use></svg>
+            <svg class="visual-corn corn-2" viewBox="0 0 100 240"><use href="#visualCornPlant"></use></svg>
+            <svg class="visual-corn corn-3" viewBox="0 0 100 240"><use href="#visualCornPlant"></use></svg>
+            <svg class="visual-corn corn-4" viewBox="0 0 100 240"><use href="#visualCornPlant"></use></svg>
+            <svg class="visual-corn corn-5" viewBox="0 0 100 240"><use href="#visualCornPlant"></use></svg>
+          </div>
+          <div class="pollen"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="visual-caption" aria-label="系统核心能力">
+            <div class="visual-cap">
+              <span class="cap-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5.5h14v10H9l-4 3v-13Z"/><path d="M8.5 9h7M8.5 12h4.5"/></svg>
+              </span>
+              <span class="cap-text"><b>条件理解</b></span>
+            </div>
+            <div class="visual-cap">
+              <span class="cap-icon cap-weather" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></svg>
+              </span>
+              <span class="cap-text"><b>天气感知</b><small id="homeWeatherText">正在读取演示地区天气…</small></span>
+            </div>
+            <div class="visual-cap">
+              <span class="cap-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 13h6M9.5 16h4.5"/></svg>
+              </span>
+              <span class="cap-text"><b>证据回查</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-content">
+        <div class="home-band home-band-light">
+        <section class="home-section home-statement reveal" id="home-about">
+          <div class="home-statement-copy">
+            <span class="home-feature-kicker">主要功能介绍</span>
+            <h2><span class="title-line"><span>相关</span></span><span class="title-line"><span>不等于适用</span></span></h2>
+            <p>通用大模型可以快速生成一段答案，但同一条病害规律或用药建议，可能只适用于特定地区、年份和生育期。适禾会把适用范围带进检索与回答，而不只判断一段文字是否相关。</p>
+          </div>
+          <div class="home-principles">
+            <div><span>01</span><p><b>理解条件</b>地区、时期与天气</p></div>
+            <div><span>02</span><p><b>审查依据</b>条件匹配与来源</p></div>
+            <div><span>03</span><p><b>组织回答</b>可核对、可回查</p></div>
+            <div class="home-principle-login">
+              <span>04</span>
+              <div class="home-login-principle-body">
+                <p><b>账号与角色</b>普通用户与管理员分权进入</p>
+                <div class="home-login-preview" role="img" aria-label="登录界面预览：普通用户与系统管理员双角色登录">
+                  <div class="home-login-preview-top" aria-hidden="true">
+                    <i class="home-login-preview-mark"></i>
+                    <span>系统登录</span>
+                    <small>适禾</small>
+                  </div>
+                  <div class="home-login-preview-tabs" aria-hidden="true">
+                    <span class="active">普通用户</span>
+                    <span>系统管理员</span>
+                  </div>
+                  <div class="home-login-preview-fields" aria-hidden="true">
+                    <div><i></i><span>请输入登录账号</span></div>
+                    <div><i></i><span>请输入登录密码</span></div>
+                  </div>
+                  <div class="home-login-preview-submit" aria-hidden="true">登录系统 <span>→</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+        </div>
+
+        <div class="home-band home-band-green">
+        <section class="home-section home-demo reveal">
+          <div class="home-demo-copy">
+            <h2><span class="title-line"><span>先审查依据</span></span><span class="title-line"><span>再组织回答</span></span></h2>
+            <p>系统会先拆解田间条件，再检查农业证据是否适用，并结合田间天气组织回答。</p>
+            <button class="home-textbtn" data-demo-question="河南新乡原阳县未来三天适合防南方锈病打药吗？">试问这一题 <span>→</span></button>
+          </div>
+          <div class="home-answer-demo">
+            <div class="home-answer-top"><span>田间咨询</span></div>
+            <p class="home-answer-q">河南新乡原阳县，玉米抽雄吐丝期，未来三天适合打药吗？</p>
+            <div class="home-condition-chips"><span>原阳县</span><span>抽雄吐丝期</span><span>未来 3 天</span><span>天气</span></div>
+            <div class="home-answer-body">未来三天连续雷雨，当前没有确定的安全施药窗口；可先安排雨停后、叶面干燥时巡查，暂缓打药。</div>
+            <div class="home-evidence-list">
+              <div><span>01</span><p>玉米南方锈病防控技术规程<small>PDF 第 12 页</small></p></div>
+              <div><span>02</span><p>原阳县未来三天天气<small>按需更新</small></p></div>
+            </div>
+            <small class="home-answer-foot">天气信息仅用于辅助判断，实际作业以现场气象为准。</small>
+          </div>
+        </section>
+        </div>
+
+        <div class="home-band home-band-light">
+        <section class="home-section home-examples">
+          <div class="home-section-head reveal">
+            <h2><span class="title-line"><span>从一句具体问题开始</span></span></h2>
+          </div>
+          <div class="home-example-grid">
+            <article class="home-example reveal" style="--reveal-delay:.04s">
+              <span>症状判断</span>
+              <h3>“玉米叶子背面有铁锈色粉末，是南方锈病吗？”</h3>
+              <button data-demo-question="玉米叶子背面有一层铁锈色的粉末，是南方锈病吗？">带入助手 <span>→</span></button>
+            </article>
+            <article class="home-example reveal" style="--reveal-delay:.12s">
+              <span>药剂选择</span>
+              <h3>“信阳这边防玉米南方锈病，打哪种药效果最好？”</h3>
+              <button data-demo-question="信阳这边防玉米南方锈病，打哪种药效果最好？">带入助手 <span>→</span></button>
+            </article>
+            <article class="home-example reveal" style="--reveal-delay:.2s">
+              <span>作业窗口</span>
+              <h3>“河南新乡原阳县未来三天适合防南方锈病打药吗？”</h3>
+              <button data-demo-question="河南新乡原阳县未来三天适合防南方锈病打药吗？">带入助手 <span>→</span></button>
+            </article>
+          </div>
+        </section>
+        </div>
+
+        <div class="home-band home-band-green">
+        <section class="home-section home-final reveal">
+          <div class="home-final-copy">
+            <h2><span class="title-line"><span>让每一次回答</span></span><span class="title-line"><span>都有据可查</span></span></h2>
+            <p>地区、时期和天气会一起进入检索；回答中的依据，可以回到具体文献和页码。</p>
+            <button class="primary" id="homeBottomCta">开始对话 →</button>
+            <small>不替代田间诊断；药剂与剂量以当地登记标签为准。</small>
+          </div>
+          <div class="home-final-art" aria-hidden="true">
+            <div class="home-trace-card">
+              <div class="home-trace-head"><span>证据链</span><small>可回查</small></div>
+              <div class="home-trace-answer">建议先巡查，暂缓施药</div>
+              <div class="home-trace-thread">
+                <i class="home-trace-runner"></i>
+                <div class="home-trace-node"><b>依据 03 · 防控技术规程</b><small>PDF · 第 12 页</small></div>
+                <div class="home-trace-node"><b>依据 02 · 原阳县未来三天天气</b><small>实况与预报</small></div>
+                <div class="home-trace-node"><b>问题条件 · 原阳县 / 抽雄吐丝期</b><small>地区、时期与天气已对齐</small></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-assistant" class="view assistant-view">
+      <div class="main" id="main">
+        <aside class="history">
+          <button class="newchat" id="newChatBtn">＋ 新建会话</button>
+          <div class="group">
+            <div class="group-title">会话记录</div>
+            <div id="historyList"></div>
+          </div>
+          <div class="history-foot">
+            <div class="mini-status"><span class="dot" id="sidebarWeatherDot"></span><span id="sidebarWeatherText">天气读取中</span></div>
+            <p>同一个会话内，系统会自动沿用已识别的田间条件。</p>
+          </div>
+        </aside>
+
+        <main class="chat">
+          <div class="chat-head">
+            <div class="chat-title">
+              <div>
+                <h2 id="chatTitle">新的田间咨询</h2>
+                <small id="chatSubtitle">连续会话 · 当前上下文自动保留</small>
+              </div>
+            </div>
+            <div class="contextbar" id="contextBar"></div>
+            <div class="weather-strip" id="weatherStrip">
+              <span class="weather-icon">☁</span>
+              <div class="weather-copy">
+                <b>天气感知</b>
+                <small id="weatherStripText">正在读取演示地区天气…</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="messages" id="messages"></div>
+          <div class="chat-scrollbar" id="chatScrollbar" aria-hidden="true">
+            <div class="chat-scrollbar-thumb" id="chatScrollbarThumb"></div>
+          </div>
+
+          <div class="composer-wrap">
+            <div class="composer">
+              <textarea id="composer" placeholder="描述地区、生育期、症状；方言口语也可直接提问，如：苞谷叶子长斑咋治？"></textarea>
+              <div class="composer-foot">
+                <div class="lefttools">
+                  <button class="toolbtn" id="composerContextBtn">＋ 当前情境</button>
+                  <button class="toolbtn" id="composerWeatherBtn">天气</button>
+                  <span class="send-hint">Ctrl / ⌘ + Enter</span>
+                </div>
+                <button class="sendbtn" id="sendBtn">发送 ↑</button>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <aside class="drawer insight-panel" id="drawer">
+          <div class="drawer-inner">
+            <div class="drawer-head">
+              <div>
+                <div class="eyebrow" id="drawerEyebrow">证据核对</div>
+                <h3 id="drawerTitle">证据审查</h3>
+              </div>
+              <div class="drawer-head-actions">
+                <span class="live-badge">实时同步</span>
+                <button class="closebtn drawer-close" id="drawerCloseBtn" type="button" title="收起右侧面板" aria-label="收起右侧面板">×</button>
+              </div>
+            </div>
+            <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="右侧信息面板">
+              <button class="panel-tab active" type="button" data-panel="audit">审查</button>
+              <button class="panel-tab" type="button" data-panel="trace">过程</button>
+              <button class="panel-tab" type="button" data-panel="weather">天气</button>
+              <button class="panel-tab" type="button" data-panel="context">情境</button>
+            </div>
+            <div id="drawerContent"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="view-knowledge" class="view workspace-view knowledge-page" data-access="admin">
+      <div class="workspace-inner">
+        <header class="workspace-head kb-head">
+          <div class="workspace-head-copy">
+            <span class="workspace-kicker">知识运营 / 系统管理员</span>
+            <h1>知识库管理</h1>
+            <p>核对文献边界、章节结构、证据与结构化事实。编辑先进入工作副本，经重建与发布后才影响在线问答。</p>
+          </div>
+          <div class="workspace-head-side">
+            <span class="workspace-backend-state" id="adminBackendState">权限校验中</span>
+            <span class="workspace-version" id="kbDatasetBadge">知识库读取中</span>
+            <span class="workspace-role-badge">系统管理员</span>
+          </div>
+        </header>
+
+        <div class="knowledge-stats" aria-label="知识库规模">
+          <div class="knowledge-stats-label">
+            <span>知识资产</span>
+            <small>当前活动版本</small>
+          </div>
+          <article class="knowledge-stat">
+            <span>文献</span>
+            <strong id="kbDocCount">—</strong>
+            <small>篇</small>
+          </article>
+          <article class="knowledge-stat">
+            <span>章节</span>
+            <strong id="kbSectionCount">—</strong>
+            <small>Section</small>
+          </article>
+          <article class="knowledge-stat">
+            <span>文本块</span>
+            <strong id="kbChunkCount">—</strong>
+            <small>Chunk</small>
+          </article>
+          <article class="knowledge-stat">
+            <span>证据</span>
+            <strong id="kbEvidenceCount">—</strong>
+            <small>Evidence</small>
+          </article>
+          <article class="knowledge-stat knowledge-stat-accent">
+            <span>事实</span>
+            <strong id="kbFactCount">—</strong>
+            <small>Fact</small>
+          </article>
+        </div>
+
+        <div class="kb-health-strip" id="kbHealthStrip">
+          <div class="kb-health-main">
+            <span class="kb-health-dot" id="kbHealthDot"></span>
+            <div>
+              <b id="kbQualityBadge">正在读取知识索引</b>
+              <p id="kbQualityText">正在核对数据完整性与边界审计结果…</p>
+            </div>
+          </div>
+          <div class="kb-health-metrics">
+            <span>边界审计 <b id="kbAuditCount">—</b></span>
+            <span>高风险文献 <b id="kbRiskCount">—</b></span>
+            <span>待处理 <b id="kbPendingCount">—</b></span>
+          </div>
+        </div>
+
+        <div class="kb-publication-strip" id="kbPublicationStrip">
+          <div class="kb-publication-main">
+            <span class="kb-publication-dot" id="kbPublicationDot"></span>
+            <div>
+              <b id="kbActiveRelease">活动版本读取中</b>
+              <p id="kbActiveReleaseMeta">正在核对当前在线知识库与发布指针…</p>
+            </div>
+          </div>
+          <div class="kb-publication-actions">
+            <button type="button" id="kbReleasesBtn" aria-expanded="false">发布管理</button>
+            <button type="button" id="kbRollbackBtn" disabled>回滚上一版本</button>
+          </div>
+        </div>
+
+        <div class="kb-readiness-strip" id="kbReadinessStrip" hidden>
+          <div class="kb-readiness-head">
+            <span class="kb-readiness-dot" id="kbReadinessDot"></span>
+            <div>
+              <b id="kbReadinessTitle">正在核对运行就绪状态</b>
+              <p id="kbReadinessText">检查知识库、图谱、向量服务、模型与外部组件。</p>
+            </div>
+          </div>
+          <div class="kb-readiness-components" id="kbReadinessComponents"></div>
+        </div>
+
+        <div class="kb-toolbar">
+          <label class="kb-search-shell" for="kbSearchInput" title="精确匹配：检索词必须与某个字段的完整值完全相等">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.7"/><path d="m15 15 4.2 4.2"/></svg>
+            <input id="kbSearchInput" type="search" autocomplete="off" placeholder="精确匹配字段值：标题、UID、主体、客体、事件类型…" />
+          </label>
+          <div class="kb-toolbar-side">
+            <label class="kb-sort-shell" for="kbSortSelect">
+              <span>排序</span>
+              <select id="kbSortSelect">
+                <option value="doc_id">入库顺序</option>
+                <option value="evidence">证据数</option>
+                <option value="facts">事实数</option>
+                <option value="risk">风险优先</option>
+                <option value="title">标题</option>
+              </select>
+            </label>
+            <span class="kb-result-count" id="kbResultCount">等待载入</span>
+            <button class="kb-refresh-btn" type="button" id="kbRefreshBtn">刷新</button>
+            <button class="kb-refresh-btn" type="button" id="kbImportQueueBtn" aria-expanded="false">导入任务 <b id="kbImportQueueCount"></b></button>
+            <input type="file" id="kbImportInput" accept=".pdf,application/pdf" hidden />
+            <button class="kb-import-btn" type="button" id="kbImportBtn">导入 PDF</button>
+          </div>
+        </div>
+
+        <div class="kb-import-banner" id="kbImportBanner" role="status" hidden></div>
+
+        <section class="kb-release-panel" id="kbReleasePanel" hidden aria-label="发布管理">
+          <div class="kb-release-panel-head">
+            <div>
+              <span class="workspace-eyebrow">版本发布</span>
+              <h2>活动版本与待发布版本</h2>
+              <p>发布前会重新校验完整 release，并预热知识库与图谱索引；校验或预热失败不会切换活动版本。</p>
+            </div>
+            <button type="button" class="kb-release-close" id="kbReleaseCloseBtn" aria-label="关闭发布管理">关闭</button>
+          </div>
+          <div class="kb-release-list" id="kbReleaseList" aria-live="polite">
+            <div class="kb-release-empty">展开后读取版本列表。</div>
+          </div>
+          <section class="kb-release-history" aria-label="发布与回滚记录">
+            <div class="kb-release-history-head">
+              <div>
+                <b>发布与回滚记录</b>
+                <span>保留最近 20 次操作，记录发布号、来源版本、目标文献和操作者。</span>
+              </div>
+              <small id="kbReleaseHistoryCount">—</small>
+            </div>
+            <div class="kb-release-history-list" id="kbReleaseHistory" aria-live="polite">
+              <div class="kb-release-empty">展开发布管理后读取操作记录。</div>
+            </div>
+          </section>
+        </section>
+
+        <section class="kb-import-panel" id="kbImportPanel" hidden aria-label="文献导入任务">
+          <div class="kb-import-panel-head">
+            <div>
+              <span class="workspace-eyebrow">增量导入</span>
+              <h2>文献任务队列</h2>
+              <p>查看暂存、构建、事实审核、失败与已删除文献。新文献产生的事实先进入隔离审核；审核应用并通过发布门禁后，活动知识库才会切换。</p>
+            </div>
+            <div class="kb-import-panel-actions">
+              <label for="kbImportStatusFilter">
+                <span>状态</span>
+                <select id="kbImportStatusFilter">
+                  <option value="">全部任务</option>
+                  <option value="staged">待构建</option>
+                  <option value="processing">构建中</option>
+                  <option value="review_required">待审事实</option>
+                  <option value="prepared">待发布</option>
+                  <option value="active">已上线</option>
+                  <option value="failed">失败</option>
+                  <option value="deleted">已删除</option>
+                  <option value="superseded">已替代</option>
+                </select>
+              </label>
+              <button type="button" id="kbImportRefreshBtn">刷新任务</button>
+              <button type="button" id="kbImportRecoverBtn">回收超时</button>
+              <button type="button" id="kbImportCloseBtn">关闭</button>
+            </div>
+          </div>
+          <div class="kb-import-counts" id="kbImportCounts" aria-live="polite"></div>
+          <div class="kb-import-list" id="kbImportList" aria-live="polite">
+            <div class="kb-inline-empty">展开后读取导入任务。</div>
+          </div>
+          <details class="kb-import-audit" id="kbImportAuditShell">
+            <summary>
+              <span><b>上传审计</b><small>查看最近的上传、判重、拒绝与限流记录</small></span>
+              <em id="kbImportAuditCount">未读取</em>
+            </summary>
+            <div class="kb-import-audit-toolbar">
+              <span>只记录操作元数据，不保存 PDF 正文；最多展示最近 100 条。</span>
+              <div>
+                <button type="button" id="kbImportAuditRefreshBtn">刷新审计</button>
+                <button type="button" id="kbImportAuditDownloadBtn">导出 JSONL</button>
+              </div>
+            </div>
+            <div class="kb-import-audit-list" id="kbImportAuditList" aria-live="polite">
+              <div class="kb-inline-empty">展开后读取上传审计。</div>
+            </div>
+          </details>
+        </section>
+
+        <section class="kb-review-panel" id="kbReviewPanel" hidden aria-label="增量事实审核">
+          <div class="kb-review-head">
+            <div class="kb-review-head-copy">
+              <span class="workspace-eyebrow">增量事实审核</span>
+              <h2 id="kbReviewTitle">待审事实</h2>
+              <p>新文献产生的事实先进入隔离候选账本。批准后仍需“应用审核结果”并发布新版本，R13 活动知识库才会发生变化。</p>
+            </div>
+            <div class="kb-review-head-actions">
+              <button type="button" id="kbReviewReleasesBtn">打开发布管理</button>
+              <button type="button" id="kbReviewApplyBtn" disabled>应用审核结果</button>
+              <button type="button" id="kbReviewCloseBtn">关闭</button>
+            </div>
+          </div>
+          <div class="kb-review-summary" id="kbReviewSummary" aria-live="polite">
+            <div class="kb-inline-empty">从事实审核入口打开后读取候选。</div>
+          </div>
+          <div class="kb-review-toolbar">
+            <label class="kb-review-search" for="kbReviewSearch">
+              <span>搜索</span>
+              <input id="kbReviewSearch" type="search" autocomplete="off" placeholder="主体、关系、客体、文献编号或证据原文…" />
+            </label>
+            <label for="kbReviewStatusFilter">
+              <span>状态</span>
+              <select id="kbReviewStatusFilter">
+                <option value="">全部</option>
+                <option value="pending">待审核</option>
+                <option value="approved">已批准</option>
+                <option value="edited">已编辑批准</option>
+                <option value="merged">已合并</option>
+                <option value="rejected">已驳回</option>
+              </select>
+            </label>
+            <label for="kbReviewTypeFilter">
+              <span>类型</span>
+              <select id="kbReviewTypeFilter">
+                <option value="">全部类型</option>
+                <option value="new_fact">新增事实</option>
+                <option value="merge_source">合并来源</option>
+                <option value="replace_source">替换来源</option>
+                <option value="remove_fact">删除事实</option>
+                <option value="conflict">数值/条件冲突</option>
+              </select>
+            </label>
+            <label for="kbReviewRiskFilter">
+              <span>风险</span>
+              <select id="kbReviewRiskFilter">
+                <option value="">全部风险</option>
+                <option value="high">高风险</option>
+                <option value="medium">需复核</option>
+                <option value="low">低风险</option>
+              </select>
+            </label>
+            <div class="kb-review-bulk">
+              <button type="button" id="kbReviewApproveSelectedBtn" disabled>批准选中</button>
+              <button type="button" id="kbReviewRejectSelectedBtn" disabled>驳回选中</button>
+            </div>
+          </div>
+          <div class="kb-review-workbench">
+            <div class="kb-review-list-shell">
+              <div class="kb-review-list-head">
+                <label><input type="checkbox" id="kbReviewSelectAll" /> <span>全选当前页</span></label>
+                <span id="kbReviewCount">—</span>
+              </div>
+              <div class="kb-review-list" id="kbReviewList" aria-live="polite">
+                <div class="kb-inline-empty">尚未选择发布版本。</div>
+              </div>
+              <div class="kb-review-pagination">
+                <button type="button" id="kbReviewPrevBtn" disabled>上一页</button>
+                <span id="kbReviewPageInfo">—</span>
+                <button type="button" id="kbReviewNextBtn" disabled>下一页</button>
+              </div>
+            </div>
+            <article class="kb-review-detail" id="kbReviewDetail" aria-live="polite">
+              <div class="kb-inline-empty">选择左侧候选，查看旧值、新值、条件与证据原文。</div>
+            </article>
+          </div>
+        </section>
+
+        <section class="kb-review-panel" id="kbNormalizationPanel" hidden aria-label="增量归一化审核">
+          <div class="kb-review-head">
+            <div class="kb-review-head-copy">
+              <span class="workspace-eyebrow">增量归一化审核</span>
+              <h2 id="kbNormalizationTitle">待确认词项</h2>
+              <p>旧 canonical 不会被自动覆盖。批准后先写入隔离版本的归一化映射，再重建事实和事实审核候选；R13 活动知识库不会立即改变。</p>
+            </div>
+            <div class="kb-review-head-actions">
+              <button type="button" id="kbNormalizationReleasesBtn">打开发布管理</button>
+              <button type="button" id="kbNormalizationApplyBtn" disabled>应用归一化决定</button>
+              <button type="button" id="kbNormalizationCloseBtn">关闭</button>
+            </div>
+          </div>
+          <div class="kb-review-summary" id="kbNormalizationSummary" aria-live="polite">
+            <div class="kb-inline-empty">从发布版本打开后读取待确认词项。</div>
+          </div>
+          <div class="kb-review-toolbar">
+            <label class="kb-review-search" for="kbNormalizationSearch">
+              <span>搜索</span>
+              <input id="kbNormalizationSearch" type="search" autocomplete="off" placeholder="词项、规范化形式、目标 canonical 或原因…" />
+            </label>
+            <label for="kbNormalizationStatusFilter">
+              <span>状态</span>
+              <select id="kbNormalizationStatusFilter">
+                <option value="">全部</option>
+                <option value="pending">待审核</option>
+                <option value="approved">已批准合并</option>
+                <option value="edited">编辑目标</option>
+                <option value="rejected">保留独立</option>
+              </select>
+            </label>
+            <label for="kbNormalizationCategoryFilter">
+              <span>类别</span>
+              <select id="kbNormalizationCategoryFilter">
+                <option value="">全部类别</option>
+                <option value="entities">实体</option>
+                <option value="relations">关系</option>
+                <option value="locations">地点</option>
+                <option value="times">时间</option>
+                <option value="crops">作物</option>
+                <option value="diseases">病害</option>
+              </select>
+            </label>
+            <div class="kb-review-bulk">
+              <button type="button" id="kbNormalizationApproveAllBtn">批准全部待审</button>
+            </div>
+          </div>
+          <div class="kb-review-workbench">
+            <div class="kb-review-list-shell">
+              <div class="kb-review-list-head">
+                <span>归一化冲突与歧义</span>
+                <span id="kbNormalizationCount">—</span>
+              </div>
+              <div class="kb-review-list" id="kbNormalizationList" aria-live="polite">
+                <div class="kb-inline-empty">尚未选择发布版本。</div>
+              </div>
+              <div class="kb-review-pagination">
+                <button type="button" id="kbNormalizationPrevBtn" disabled>上一页</button>
+                <span id="kbNormalizationPageInfo">—</span>
+                <button type="button" id="kbNormalizationNextBtn" disabled>下一页</button>
+              </div>
+            </div>
+            <article class="kb-review-detail" id="kbNormalizationDetail" aria-live="polite">
+              <div class="kb-inline-empty">选择左侧词项，确认是否合并到既有 canonical。</div>
+            </article>
+          </div>
+        </section>
+
+        <div class="knowledge-grid">
+          <article class="workspace-card library-card kb-library-card">
+            <div class="workspace-card-head kb-library-head">
+              <div>
+                <span class="workspace-eyebrow">文献索引</span>
+                <h2>按来源与风险审阅</h2>
+              </div>
+              <span class="workspace-state" id="kbIndexState">索引读取中</span>
+            </div>
+            <div class="kb-table-shell">
+              <div class="kb-list-caption" aria-hidden="true">
+                <span>文献 / 来源</span>
+                <span>章 · 块 · 证 · 实</span>
+              </div>
+              <div class="kb-document-list" id="kbDocumentList" aria-live="polite">
+                <div class="kb-empty-state"><span class="kb-loading-orbit"></span><b>正在建立文献索引</b><p>首次读取会对数百篇文献做轻量统计，通常需要数秒。</p></div>
+              </div>
+            </div>
+            <div class="kb-pagination">
+              <button type="button" id="kbPrevBtn" disabled>上一页</button>
+              <span id="kbPageInfo">—</span>
+              <button type="button" id="kbNextBtn" disabled>下一页</button>
+            </div>
+          </article>
+
+          <aside class="workspace-card kb-detail-panel" id="kbDetailPanel" aria-live="polite">
+            <div class="kb-detail-body" id="kbDetailBody">
+              <div class="kb-detail-empty">
+                <span class="kb-detail-seal">证</span>
+                <h2>选择一篇文献</h2>
+                <p>按章节、文本块、知识点、证据、结构化事实与风险逐层查看。</p>
+                <small>普通用户无法访问本页或调用知识库接口。</small>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <dialog class="kb-editor-dialog" id="kbAssetEditDialog" aria-labelledby="kbAssetEditTitle">
+          <form class="kb-editor-shell" id="kbAssetEditForm">
+            <header class="kb-editor-head">
+              <div>
+                <span class="kb-editor-kicker" id="kbAssetEditKicker">知识资产 · 管理草稿</span>
+                <h2 id="kbAssetEditTitle">编辑知识资产</h2>
+              </div>
+              <button type="button" class="kb-editor-close" id="kbAssetEditCloseBtn" aria-label="关闭编辑窗口">×</button>
+            </header>
+            <p class="kb-editor-copy" id="kbAssetEditCopy">修改先保存为待应用草稿，不直接改动活动索引。</p>
+            <div class="kb-editor-fields" id="kbAssetEditorFields"></div>
+            <footer class="kb-editor-actions">
+              <button type="button" class="kb-editor-cancel" id="kbAssetEditCancelBtn">取消</button>
+              <button type="submit" class="kb-editor-save" id="kbAssetEditSaveBtn">保存草稿</button>
+            </footer>
+          </form>
+        </dialog>
+
+        <dialog class="kb-confirm-dialog" id="kbDeleteDialog" aria-labelledby="kbDeleteDialogTitle">
+          <form method="dialog" class="kb-confirm-shell">
+            <span class="kb-confirm-kicker">危险操作</span>
+            <h2 id="kbDeleteDialogTitle">移出这篇文献？</h2>
+            <p id="kbDeleteDialogCopy">系统会先校验文献生命周期。活动或待发布文献不会直接物理删除，需要先通过发布管理切换版本。</p>
+            <div class="kb-confirm-target" id="kbDeleteDialogTarget"></div>
+            <div class="kb-confirm-actions">
+              <button type="button" class="kb-confirm-cancel" id="kbDeleteCancelBtn">取消</button>
+              <button type="button" class="kb-confirm-danger" id="kbDeleteConfirmBtn">确认移出</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog class="kb-risk-review-dialog" id="kbRiskReviewDialog" aria-labelledby="kbRiskReviewDialogTitle">
+          <form class="kb-risk-review-shell" id="kbRiskReviewForm">
+            <header class="kb-risk-review-head">
+              <div>
+                <span class="kb-risk-review-kicker">风险审核 · 独立覆盖层</span>
+                <h2 id="kbRiskReviewDialogTitle">记录人工审核结论</h2>
+              </div>
+              <button type="button" class="kb-risk-review-close" id="kbRiskReviewCloseBtn" aria-label="关闭审核窗口">×</button>
+            </header>
+            <div class="kb-risk-review-target" id="kbRiskReviewTarget"></div>
+            <label class="kb-risk-review-field"><span>审核结论</span>
+              <select name="status" id="kbRiskReviewStatus">
+                <option value="confirmed">确认问题，需要修复</option>
+                <option value="false_positive">自动审计误报</option>
+                <option value="deferred">暂缓处理，保留待办</option>
+                <option value="resolved">问题已修复或已妥善处理</option>
+              </select>
+            </label>
+            <label class="kb-risk-review-field"><span>审核备注</span>
+              <textarea name="note" id="kbRiskReviewNote" rows="5" maxlength="2000" placeholder="记录原文页码、核对结论、误报原因或修复动作。"></textarea>
+            </label>
+            <p class="kb-risk-review-note">审核只记录人工判断，不会修改原始审计 JSONL、文本块、证据或事实。确认问题后仍需通过修复与发布流程处理数据。</p>
+            <footer class="kb-risk-review-actions">
+              <button type="button" class="kb-risk-review-cancel" id="kbRiskReviewCancelBtn">取消</button>
+              <button type="submit" class="kb-risk-review-save" id="kbRiskReviewSaveBtn">保存审核结论</button>
+            </footer>
+          </form>
+        </dialog>
+      </div>
+    </section>
+
+    <section id="view-graph" class="view workspace-view graph-page">
+      <div class="workspace-inner graph-inner">
+        <header class="workspace-head graph-head">
+          <div class="workspace-head-copy">
+            <span class="workspace-kicker">关系解释 · 证据可追溯</span>
+            <h1>知识图谱</h1>
+            <p>从病害、药剂、品种和地区之间的关系出发，查看每条联系背后的文献依据。</p>
+          </div>
+          <div class="workspace-head-side">
+            <span class="graph-role-copy" id="graphRoleCopy">普通用户 · 只展示一跳关系</span>
+            <span class="workspace-version" id="graphVersionBadge">v30 图谱 · 读取中</span>
+          </div>
+        </header>
+
+        <div class="graph-toolbar">
+          <div class="graph-search-shell">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.7"/><path d="m15 15 4.2 4.2"/></svg>
+            <input id="graphSearchInput" type="search" autocomplete="off" placeholder="搜索病害、药剂、品种或地区…" aria-label="搜索知识图谱实体" aria-controls="graphSearchResults" aria-expanded="false">
+            <em id="graphSearchHint">实体搜索</em>
+            <div class="graph-search-results" id="graphSearchResults" hidden></div>
+          </div>
+          <div class="graph-toolbar-actions">
+            <span class="graph-mode-chip" id="graphModeChip">一跳关系</span>
+            <span class="graph-mode-chip graph-mode-chip-quiet" id="graphDataChip">真实数据</span>
+            <button class="graph-admin-btn" id="graphDepthBtn" type="button" data-admin-only hidden>展开两跳</button>
+            <button class="graph-admin-btn" id="graphRelationBtn" type="button" data-admin-only hidden aria-expanded="false">关系查询</button>
+            <button class="graph-admin-btn" id="graphPathBtn" type="button" data-admin-only hidden aria-expanded="false">路径查询</button>
+          </div>
+        </div>
+
+        <section class="graph-admin-panel" id="graphRelationPanel" hidden aria-label="关系查询">
+          <form class="graph-query-form" id="graphRelationForm">
+            <div class="graph-query-copy"><b>关系查询</b><span>按主体、谓词或客体筛选事实，并可回查证据来源。</span></div>
+            <label><span>主体</span><input name="subject" type="text" placeholder="例如：玉米南方锈病"></label>
+            <label><span>谓词</span><input name="predicate" type="text" placeholder="例如：病原为"></label>
+            <label><span>客体</span><input name="object" type="text" placeholder="例如：多堆柄锈菌"></label>
+            <button type="submit">查询关系</button>
+          </form>
+          <div class="graph-query-result" id="graphRelationResult"></div>
+        </section>
+
+        <section class="graph-admin-panel" id="graphPathPanel" hidden aria-label="路径查询">
+          <form class="graph-query-form" id="graphPathForm">
+            <div class="graph-query-copy"><b>路径查询</b><span>查找两个实体之间的最短关系路径；结果受跳数上限保护。</span></div>
+            <label><span>起点</span><input name="source" type="text" placeholder="例如：玉米南方锈病"></label>
+            <label><span>终点</span><input name="target" type="text" placeholder="例如：戊唑醇"></label>
+            <label class="graph-query-hops"><span>最多跳数</span><select name="max_hops"><option value="2">2 跳</option><option value="3" selected>3 跳</option><option value="4">4 跳</option></select></label>
+            <button type="submit">查询路径</button>
+          </form>
+          <div class="graph-query-result" id="graphPathResult"></div>
+        </section>
+
+        <div class="graph-workspace">
+          <article class="graph-canvas-card">
+            <div class="graph-canvas-head">
+              <div><span class="workspace-eyebrow" id="graphCanvasEyebrow">主题关系</span><h2 id="graphCanvasTitle">正在读取图谱</h2></div>
+              <div class="graph-canvas-tools">
+                <span class="graph-canvas-status" id="graphCanvasStatus">建立索引</span>
+                <div class="graph-canvas-actions">
+                  <button type="button" id="graphOverviewBtn">全库总览</button>
+                  <button type="button" id="graphRelayoutBtn">重新布局</button>
+                  <button type="button" id="graphFitBtn">适配视图</button>
+                </div>
+              </div>
+            </div>
+            <div class="graph-canvas">
+              <svg id="graphSvg" viewBox="0 0 780 470" role="img" aria-label="知识图谱关系网络" aria-live="polite"></svg>
+              <div class="graph-canvas-empty" id="graphCanvasEmpty"><span>◎</span><b>正在读取关系</b><p>首次打开需要建立只读图谱索引。</p></div>
+              <div class="graph-canvas-foot"><span id="graphCanvasFootLeft">节点代表对象 · 连线代表文献中的关系</span><span id="graphCanvasFootRight">来源：v30 知识库</span></div>
+            </div>
+          </article>
+
+          <aside class="graph-detail-card">
+            <div id="graphDetailBody" class="graph-detail-body">
+              <div class="graph-detail-empty">
+                <span class="graph-detail-seal">图</span>
+                <h2>选择一个实体</h2>
+                <p>搜索或点击图中节点，查看关系、事实条件以及支撑它的原文与页码。</p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <dialog class="source-doc-dialog" id="sourceDocDialog" aria-labelledby="sourceDocTitle">
+    <div class="source-doc-shell">
+      <header class="source-doc-head">
+        <div class="source-doc-head-copy">
+          <span class="source-doc-kicker">原文核验</span>
+          <h2 id="sourceDocTitle">原始文档</h2>
+          <p id="sourceDocMeta">正在读取文献来源…</p>
+        </div>
+        <div class="source-doc-actions">
+          <a id="sourceDocOpenLink" href="#" target="_blank" rel="noopener noreferrer" hidden>新窗口打开</a>
+          <button type="button" id="sourceDocCloseBtn" aria-label="关闭原文预览">×</button>
+        </div>
+      </header>
+      <div class="source-doc-body">
+        <div class="source-doc-loading" id="sourceDocLoading"><span class="kb-loading-orbit"></span><b>正在载入原始文献</b><small>读取 PDF 与页码定位信息…</small></div>
+        <div class="source-doc-error" id="sourceDocError" hidden></div>
+        <div class="source-doc-toolbar" id="sourceDocToolbar" hidden>
+          <button type="button" id="sourceDocPrevBtn">‹ 上一页</button>
+          <span id="sourceDocPageStatus">第 1 页</span>
+          <button type="button" id="sourceDocNextBtn">下一页 ›</button>
+        </div>
+        <div class="source-doc-pdf" id="sourceDocPdf" hidden>
+          <img id="sourceDocPageImage" alt="原始文献页面" decoding="async" />
+        </div>
+        <div class="source-doc-text" id="sourceDocText" hidden></div>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" id="toast"></div>
+  <script src="/static/app.js?v=20261218-role-lock-v142" defer></script>
+</body>
+</html>

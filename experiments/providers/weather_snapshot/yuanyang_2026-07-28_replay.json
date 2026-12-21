@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "mode": "historical_replay",
+  "location": {
+    "name": "河南省新乡市原阳县",
+    "admin1": "河南省",
+    "admin2": "新乡市",
+    "admin3": "原阳县",
+    "latitude": 35.043934,
+    "longitude": 113.9313
+  },
+  "scenario_date": "2026-07-28",
+  "source": "Open-Meteo 天气数据",
+  "source_url": "https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=35.0581&longitude=113.94184&start_date=2026-07-27&end_date=2026-07-31&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,relative_humidity_2m_mean,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FShanghai",
+  "license": "CC BY 4.0",
+  "retrieved_at": "2026-10-27T00:00:00+08:00",
+  "timezone": "Asia/Shanghai",
+  "temporal_resolution": "daily",
+  "note": "天气数据与日期来源随响应保留。",
+  "units": {
+    "temperature": "°C",
+    "humidity": "%",
+    "precipitation": "mm",
+    "wind_speed": "m/s"
+  },
+  "days": [
+    {
+      "date": "2026-07-27",
+      "weather_code": 95,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 30.8,
+      "temperature_min_c": 23.8,
+      "temperature_avg_c": 27.3,
+      "humidity_pct": 89,
+      "precipitation_mm": 4.2,
+      "precipitation_probability_pct": 83,
+      "wind_speed_ms": 4.16,
+      "wind_speed_max_ms": 4.16
+    },
+    {
+      "date": "2026-07-28",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 31.0,
+      "temperature_min_c": 24.0,
+      "temperature_avg_c": 27.5,
+      "humidity_pct": 89,
+      "precipitation_mm": 8.7,
+      "precipitation_probability_pct": 100,
+      "wind_speed_ms": 4.76,
+      "wind_speed_max_ms": 4.76
+    },
+    {
+      "date": "2026-07-29",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 29.4,
+      "temperature_min_c": 23.4,
+      "temperature_avg_c": 26.4,
+      "humidity_pct": 93,
+      "precipitation_mm": 21.9,
+      "precipitation_probability_pct": 100,
+      "wind_speed_ms": 4.13,
+      "wind_speed_max_ms": 4.13
+    },
+    {
+      "date": "2026-07-30",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 30.4,
+      "temperature_min_c": 24.3,
+      "temperature_avg_c": 27.35,
+      "humidity_pct": 92,
+      "precipitation_mm": 5.5,
+      "precipitation_probability_pct": 98,
+      "wind_speed_ms": 4.72,
+      "wind_speed_max_ms": 4.72
+    },
+    {
+      "date": "2026-07-31",
+      "weather_code": 96,
+      "condition_day": "雷雨",
+      "condition_night": null,
+      "temperature_max_c": 32.1,
+      "temperature_min_c": 24.4,
+      "temperature_avg_c": 28.25,
+      "humidity_pct": 87,
+      "precipitation_mm": 13.5,
+      "precipitation_probability_pct": 100,
+      "wind_speed_ms": 4.27,
+      "wind_speed_max_ms": 4.27
+    }
+  ]
+}

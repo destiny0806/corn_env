@@ -1,0 +1,14 @@
+[
+  {
+    "name": "primary",
+    "api_url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    "api_key": "YOUR_PRIMARY_API_KEY",
+    "model": "glm-4.7"
+  },
+  {
+    "name": "backup-1",
+    "api_url": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+    "api_key": "YOUR_BACKUP_API_KEY",
+    "model": "glm-4.5-air"
+  }
+]

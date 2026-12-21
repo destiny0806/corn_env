@@ -1,0 +1,13 @@
+{
+  "source": "snapshot:example",
+  "observation_time": "2023-08-15T08:00:00+08:00",
+  "region": "河南省",
+  "values": {
+    "temperature_c": 27.4,
+    "humidity_pct": 86.0,
+    "precipitation_mm": 12.6,
+    "wind_speed_ms": 3.1
+  },
+  "missing": [],
+  "note": "示例快照，仅用于跑通字段与链路；正式实验需替换为可追溯的气象数据源。"
+}
