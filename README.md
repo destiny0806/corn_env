@@ -1,121 +1,42 @@
-# 适禾农业证据智能问答与知识管理系统
+# HDLR-RAG
 
-面向作物病虫害知识服务与农业技术问答的本地化 Web 系统。系统围绕农业文献中的文献、章节、文本块、关键点、证据和结构化事实建立层级关联，提供双路径证据检索、QCR-3 重排、证据稽核、可追溯回答生成、知识库管理与知识图谱浏览能力。
+## Hierarchical Dual-Path Evidence Retrieval and Lexically Enhanced Learning to Rank for Agricultural Question Answering
 
-## 主要能力
+本仓库给出论文方法 **HDLR-RAG** 的研究实现，面向农业文献中的细粒度证据定位与可追溯问答。方法将六层知识组织、层级双路径证据检索、知识图谱关联上下文重排、生成前证据稽核与定向补检、以及可追溯回答生成组织在同一检索增强问答流程中，并提供本地 Web 验证界面。
 
-- **层级知识组织**：保留文献、章节、文本块、关键点、证据单元和结构化事实之间的来源关系，支持从证据回溯到原文与页码。
-- **R13 双路径候选检索**：在同一向量视图内并行执行直接证据检索（Direct Evidence）和章节引导扩展（Section-guided Expansion），合并去重后形成候选池。
-- **QCR-3 重排**：在固定候选池上融合 R13 检索先验、CE 语义分数与 F3 复合词法特征；模型文件缺失时自动回退到 R13 融合排序。
-- **证据稽核与定向补检**：检索管线提供 Keep / Soft_keep / Drop 证据稽核，以及证据不足时的一次定向补充检索与复审能力。
-- **可追溯问答生成**：组织文本块原文、证据单元、结构化事实和来源位置生成回答，并在证据不足时进行保守说明。
-- **知识库管理**：支持文献导入登记、风险审核、证据与事实草稿、归一化审核、版本发布与回滚，以及导入任务队列。
-- **知识图谱浏览**：提供实体搜索、邻域关系、图谱缩略图、力导向交互布局和来源证据回查。
-- **角色会话**：区分普通用户与系统管理员；登录身份由账号决定，登录后不能在线切换角色。
-- **天气上下文**：支持实时天气、三日预报和可选的历史场景回放；天气信息只作为环境上下文，不作为文献证据。
+代码实现中，`R13` 对应层级双路径候选检索配置，`QCR-3` 对应三信号学习排序器，`F3` 对应复合词法特征，`CE` 对应交叉编码器语义相关性分数。
 
-## 处理流程
+## Abstract
 
-```text
-用户问题
-  -> 查询规划与问题标准化
-  -> R13 双路径候选检索（Direct Evidence + Section-guided Expansion）
-  -> 候选去重、证据映射与文本块折叠
-  -> QCR-3 重排（可选，模型可用时启用）
-  -> 证据稽核与充分性判断
-  -> 必要时执行一次定向补充检索并复审
-  -> 基于保留证据生成回答并附来源引用
-```
+Agricultural literature often expresses experimental findings across different granularities: concise evidence units carry fine-grained facts, whereas text chunks and section paths preserve the surrounding experimental conditions. Single-granularity retrieval therefore struggles to balance candidate coverage and contextual integrity under a limited candidate budget. HDLR-RAG addresses this problem with two complementary components. First, a hierarchical dual-path retrieval module discovers candidates through direct evidence retrieval and section-guided retrieval, fuses them by evidence-unit identifiers, and aggregates them to text chunks. Second, a lexically enhanced learning-to-rank module constructs knowledge-graph-linked contexts for candidate chunks and combines the initial retrieval prior, cross-encoder semantic relevance, and composite lexical features in an XGBoost ranking model. Pre-generation evidence auditing, optional targeted supplementary retrieval, and traceable answer generation are retained as downstream procedures. Experiments are reported on the SCRQA-1000 dataset and on QASPER-1000, HotpotQA, and 2WikiMultiHopQA.
 
-Web 问答入口固定使用 `r13` 模式。知识库发布切换控制 Web 端知识库与图谱浏览快照；Milvus、Neo4j 等外部索引需要按版本单独同步。
+## 1. Method
 
-## 目录结构
+### 1.1 Hierarchical knowledge organization
+
+The knowledge base is organized into six linked levels:
 
 ```text
-webapp/                          FastAPI 后端、认证会话与前端页面
-online/agentic_retrieval/        查询规划、R13 检索、融合、稽核与答案生成
-online/agentic_retrieval/views/  向量检索视图及历史检索实现
-kg_clean/                        配置、Embedding、LLM 客户端与通用工具
-scripts/                         离线知识库构建、增量导入与 QCR-3 训练脚本
-experiments/providers/           和风天气与天气回放提供器
-configs/                         脱敏配置模板
-docs/                            检索、图谱、增量导入与发布说明
-tests/                           单元测试与接口测试
+Document -> Section -> Chunk -> Keypoint -> Evidence -> Fact
 ```
 
-## 运行环境
+- **Document** records bibliographic metadata and source identity.
+- **Section** retains the document structure and section path.
+- **Chunk** preserves the original local context.
+- **Keypoint** connects a chunk to its central statements and evidence units.
+- **Evidence** stores fine-grained statements that can independently support an answer.
+- **Fact** stores normalized entities, relations, and agricultural conditions linked back to evidence and chunks.
 
-- Python 3.10 及以上（当前验证环境为 Python 3.12）
-- FastAPI、Uvicorn、NumPy、SciPy、scikit-learn、XGBoost
-- PyTorch、Transformers（用于 BGE / CE 模型）
-- Milvus 或 Milvus Lite 向量库
-- Neo4j（仅历史多视图检索和部分离线构建流程需要，R13 在线检索不依赖 Neo4j）
-- 支持现代浏览器的客户端
+Stable identifiers and source mappings allow every retrieved candidate to be traced back to its original document, section, chunk, evidence unit, and page metadata.
 
-安装依赖：
+### 1.2 Hierarchical dual-path evidence retrieval (R13)
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+Given a question, R13 retrieves candidate evidence through two complementary routes:
 
-## 配置
+1. **Direct evidence retrieval**: approximate nearest-neighbor search on the evidence-unit vector index to capture concise and self-contained facts.
+2. **Section-guided retrieval**: approximate nearest-neighbor search on the chunk vector index, followed by section anchoring and evidence recovery through the section, keypoint, and evidence hierarchy.
 
-复制配置模板并填写本机路径与凭据：
-
-```bash
-cp configs/runtime.env.example .env
-```
-
-主要配置项：
-
-| 配置项 | 用途 |
-| --- | --- |
-| `WEB_KB_DATASET_DIR` | 只读知识库目录，需包含 `01_documents.json`、`03_structure.json`、`04_chunks.jsonl`、`05_keypoints.jsonl`、`06_evidence.jsonl`、`11_facts.jsonl` 等文件 |
-| `WEB_KB_IMPORT_DIR` / `WEB_KB_RELEASE_ROOT` | 增量导入登记、草稿与 release 目录 |
-| `KG_MILVUS_URI` / `KG_MILVUS_COLLECTION` | 向量库地址与集合名 |
-| `KG_BGE_MODEL_PATH` / `WEB_BGE_HEALTH_URL` | BGE 模型目录与向量服务健康检查地址 |
-| `KG_QCR3_ENABLED` / `KG_QCR3_MODEL_DIR` | 是否启用 QCR-3 及模型目录 |
-| `KG_QCR3_CE_MODEL_PATH` | 交叉编码器模型目录 |
-| `KG_API_URL` / `KG_API_KEY` / `KG_MODEL` | OpenAI 兼容大语言模型接口 |
-| `KG_LLM_BACKENDS_JSON` | 多后端 LLM 路由配置，优先级高于单后端配置 |
-| `QWEATHER_API_HOST` / `QWEATHER_API_KEY` | 可选天气服务 |
-| `WEATHER_MODE` | `live` 或 `replay` |
-| `WEB_SESSION_SECRET` | 会话签名密钥，生产部署必须设置为稳定的随机值 |
-
-所有真实密钥只应保存在本地 `.env` 或部署平台的环境变量中，不要提交到版本库。
-
-## 启动服务
-
-向量库、BGE 模型或向量服务、LLM 接口需要按部署环境单独准备并启动；本仓库不包含模型权重和知识库数据。确认依赖可用后启动 Web 服务：
-
-```bash
-bash run_webapp.sh
-```
-
-或直接使用 Uvicorn：
-
-```bash
-python -m uvicorn webapp.server:app --host 0.0.0.0 --port 8090 --workers 1
-```
-
-浏览器访问 `http://127.0.0.1:8090/`，健康检查接口为 `http://127.0.0.1:8090/api/health`。
-
-## 演示账号与权限
-
-代码内置以下本地演示账号，仅用于开发与界面验证：
-
-| 账号 | 密码 | 角色 |
-| --- | --- | --- |
-| `admin01` | `Shihe@Admin1` | 系统管理员 |
-| `farmer01` | `Shihe@User1` | 普通用户 |
-
-登录身份由账号决定，登录后不能在线切换角色；更换角色需要先退出当前账号，再使用对应角色账号登录。生产部署前请修改 `webapp/auth.py` 中的示例账号与密码哈希，并设置稳定的 `WEB_SESSION_SECRET`。
-
-## R13 与 QCR-3
-
-Web 端冻结的 R13 检索配置：
+Candidates from both routes are deduplicated by evidence UID. When multiple candidate evidence units map to the same chunk, the highest-scoring evidence unit represents the chunk and provides its initial retrieval score. The fixed web configuration uses:
 
 ```text
 KG_VECTOR_ROUTES=direct,section
@@ -126,7 +47,152 @@ KG_VECTOR_CONDITION_MODE=off
 KG_FUSION_MODE=simple_rrf
 ```
 
-QCR-3 模型不可用时，系统回退到 R13 融合排序，不影响基础问答链路。如需从冻结清单、知识库和 CE 分数重新训练/导出 QCR-3 模型，可使用：
+R13 forms the initial Top-10 chunk candidate pool and is the retrieval prior for the subsequent reranking stage.
+
+### 1.3 KG-linked contextual reranking (QCR-3)
+
+QCR-3 performs learning-to-rank on the fixed R13 candidate pool. For each candidate chunk, a KG-linked context is constructed from:
+
+- the document title and section path;
+- the original chunk content;
+- structured facts linked to the chunk, including subject, predicate, object, supporting evidence text, and qualifiers.
+
+The reranker uses three normalized features:
+
+| Feature | Description |
+| --- | --- |
+| `r13_minmax` | Min-max normalized R13 initial retrieval score |
+| `ce_minmax` | Min-max normalized cross-encoder semantic relevance over the KG-linked context |
+| `f3_context` | Composite lexical score computed over the KG-linked context |
+
+The composite lexical score `F3` consists of BM25, IDF-weighted term coverage, and phrase coverage. The three features are fed into an XGBoost ranking model (`rank:ndcg`) with five seed models whose predictions are averaged. The frozen training script reproduces a document-grouped five-fold out-of-fold protocol and verifies the expected validation metrics before exporting the production ensemble.
+
+If the QCR-3 model directory or the cross-encoder model is unavailable, the web entry falls back to the R13 fusion ordering.
+
+### 1.4 Pre-generation evidence audit and targeted supplementary retrieval
+
+The retrieval pipeline separates ranking from evidence-use auditing. Candidate evidence is classified into `keep`, `soft_keep`, and `drop`, after which evidence sufficiency is assessed. The general pipeline supports one targeted supplementary retrieval when the audit identifies an evidence gap; the returned candidates are merged and re-audited before answer generation. In the fixed web entry, secondary retrieval is disabled by default so that the online interface evaluates the same frozen Top-10 candidate pool used in the main retrieval experiments.
+
+### 1.5 Traceable answer generation
+
+Answer generation receives the audited evidence, chunk content, structured facts, and source positions. The generated response is expected to cite valid candidate evidence and to state the applicable scope when regional, temporal, or treatment conditions are not fully covered. Evidence source identifiers remain available for traceability to the original document and page.
+
+## 2. Data and Evaluation Protocol
+
+### 2.1 SCRQA-1000
+
+SCRQA contains 1,000 questions constructed from 30 southern corn rust documents, with 342 retrievable text chunks. Each question retains target evidence identifiers and their source mappings. Candidate text chunks containing at least one target evidence unit are treated as relevant, while other evidence units in the same chunk are not automatically treated as target evidence.
+
+Retrieval and ranking are evaluated at the text-chunk level. The main ranking evaluation uses the fixed R13 Top-10 candidate pool and reports pooled predictions from document-grouped five-fold out-of-fold models.
+
+### 2.2 Cross-domain evaluation
+
+Cross-domain retrieval experiments use 1,000 questions from each of the following datasets:
+
+| Dataset | Focus |
+| --- | --- |
+| QASPER-1000 | Evidence localization and question answering over long scientific documents |
+| HotpotQA | Multi-hop reasoning across documents |
+| 2WikiMultiHopQA | Integrating evidence through cross-document relation chains |
+
+The maximum candidate budget is set to 10 text chunks for all compared methods.
+
+### 2.3 Metrics
+
+Retrieval and ranking performance is reported with:
+
+```text
+Hit@1, Hit@3, Hit@5, Hit@10,
+MRR@10, Recall@5, Recall@10,
+nDCG@5, nDCG@10
+```
+
+### 2.4 Reported results on SCRQA-1000
+
+The following results correspond to the final HDLR-RAG configuration (`R13 + CE + F3`, implementation identifier `QCR-3`) under the frozen document-grouped five-fold out-of-fold protocol:
+
+| Method | Hit@1 | Hit@5 | Hit@10 | MRR@10 | Recall@10 | nDCG@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| HDLR-RAG (QCR-3) | 85.10 | 91.80 | 92.20 | 88.12 | 89.08 | 86.40 |
+
+These values are the results reported in the accompanying manuscript and are also checked against the frozen validation targets in `scripts/21_train_qcr3_production.py`.
+
+## 3. Repository Structure
+
+```text
+webapp/                          FastAPI service and browser interface
+online/agentic_retrieval/        Query planning, R13 retrieval, QCR-3 reranking,
+                                 evidence auditing, and answer synthesis
+  views/step_03_vector_view.py   Direct + section-guided vector retrieval
+  qcr3.py                        KG-linked context, F3 features, and XGBoost reranker
+  step_07_auditor.py             Keep / soft_keep / drop evidence auditing
+  step_09_pipeline.py            Retrieval and answer-generation pipeline
+kg_clean/                        Configuration, embedding, LLM client, and parsing utilities
+scripts/                         Offline knowledge construction, index import,
+                                 incremental update, and QCR-3 training
+configs/                         Sanitized runtime configuration templates
+docs/                            Retrieval, publication, incremental import, and graph notes
+tests/                           Unit and interface tests
+```
+
+## 4. Reproduction
+
+### 4.1 Environment
+
+- Python 3.10 or later (Python 3.12 verified)
+- FastAPI, Uvicorn, NumPy, SciPy, scikit-learn, XGBoost
+- PyTorch and Transformers for BGE-M3 and the cross-encoder
+- Milvus or Milvus Lite
+- Neo4j (only for historical graph-based retrieval views and offline graph import; R13 online retrieval does not depend on Neo4j)
+
+Install dependencies:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+### 4.2 Configuration
+
+Copy the template and provide local paths and service endpoints:
+
+```bash
+cp configs/runtime.env.example .env
+```
+
+The main configuration groups are:
+
+| Variable | Purpose |
+| --- | --- |
+| `WEB_KB_DATASET_DIR` | Read-only knowledge-base directory containing `01_documents.json`, `03_structure.json`, `04_chunks.jsonl`, `05_keypoints.jsonl`, `06_evidence.jsonl`, and `11_facts.jsonl` |
+| `WEB_KB_IMPORT_DIR`, `WEB_KB_RELEASE_ROOT` | Incremental import registry, drafts, and release directories |
+| `KG_MILVUS_URI`, `KG_MILVUS_COLLECTION` | Vector store path and collection name |
+| `KG_BGE_MODEL_PATH`, `WEB_BGE_HEALTH_URL` | BGE model path and embedding-service health endpoint |
+| `KG_QCR3_ENABLED`, `KG_QCR3_MODEL_DIR` | QCR-3 switch and model directory |
+| `KG_QCR3_CE_MODEL_PATH` | Cross-encoder model directory |
+| `KG_API_URL`, `KG_API_KEY`, `KG_MODEL` | OpenAI-compatible answer-generation endpoint |
+| `WEATHER_MODE` | `live` or `replay` weather context |
+| `WEB_SESSION_SECRET` | Session-signing secret for the local web interface |
+
+Real credentials must remain in the local `.env` file or deployment environment and must not be committed.
+
+### 4.3 Offline knowledge construction and indexing
+
+The offline pipeline is organized as follows:
+
+1. `scripts/01_register_documents.py` – document registration and identifier assignment.
+2. `scripts/02_judge_title_levels.py` to `scripts/11_build_facts.py` – structure parsing, chunking, keypoint/evidence extraction, HAC normalization, and fact construction.
+3. `scripts/12_build_vector_inputs.py` to `scripts/14_import_vector_items_to_milvus.py` – vector-input construction and Milvus import.
+4. `scripts/16_build_evidence_page_map.py` to `scripts/18_sync_page_metadata_milvus.py` – page metadata backfill and synchronization.
+5. `scripts/19_incremental_import_worker.py` and `scripts/20_incremental_normalize.py` – incremental import and normalization workflow.
+6. `scripts/21_train_qcr3_production.py` – QCR-3 training and production ensemble export.
+
+The repository excludes raw PDFs, SCRQA data, vector/graph databases, and model weights. Those artifacts must be prepared locally with the scripts above or provided by the deployment environment.
+
+### 4.4 Training QCR-3
+
+QCR-3 training uses a frozen manifest, the knowledge-base directory, and cached CE scores:
 
 ```bash
 python scripts/21_train_qcr3_production.py \
@@ -136,13 +202,25 @@ python scripts/21_train_qcr3_production.py \
   --output-dir runtime/models/qcr3_v1_2_m3
 ```
 
-## 知识库与图谱
+Use `--skip-oof` only when the frozen out-of-fold verification is not required.
 
-- 知识库管理、草稿审核、导入队列、版本发布与回滚说明见 `docs/INCREMENTAL_IMPORT.md` 和 `docs/PUBLICATION.md`。
-- 知识图谱的数据来源、查询接口与角色权限见 `docs/KNOWLEDGE_GRAPH.md`。
-- R13 检索流程与冻结配置见 `docs/R13_RETRIEVAL.md`。
+### 4.5 Running the web interface
 
-## 测试
+After the vector store, embedding service, optional QCR-3 model, and LLM endpoint are configured:
+
+```bash
+bash run_webapp.sh
+```
+
+or:
+
+```bash
+python -m uvicorn webapp.server:app --host 0.0.0.0 --port 8090 --workers 1
+```
+
+The local interface is available at `http://127.0.0.1:8090/`, and the readiness endpoint is `/api/health`.
+
+### 4.6 Tests
 
 ```bash
 python -m py_compile webapp/server.py \
@@ -152,15 +230,18 @@ node --check webapp/static/app.js
 python -m unittest discover -s tests -v
 ```
 
-## 数据与安全说明
+## 5. Data and Artifact Availability
 
-本仓库只包含程序源码、配置模板和说明文档，不包含以下内容：
+This repository provides source code, configuration templates, and documentation. It does not include:
 
-- 农业文献原文、PDF、数据集和问答金标；
-- 知识库 JSONL 快照、Milvus/Neo4j 数据库文件；
-- BGE、CE、QCR-3 等模型权重；
-- 运行日志、缓存、导入产物和历史实验输出；
-- `.env`、API Key、数据库密码、天气密钥等真实凭据；
-- 软件著作权登记材料、用户手册和内部截图。
+- raw agricultural papers, PDFs, SCRQA question-answer data, or gold evidence annotations;
+- knowledge-base JSONL snapshots, Milvus/Neo4j databases, or index files;
+- BGE-M3, cross-encoder, or QCR-3 model weights;
+- runtime logs, caches, import artifacts, or experimental outputs;
+- API keys, database credentials, weather-service credentials, or session secrets.
 
-请勿将上述文件提交到公开仓库；`.gitignore` 已对常见路径和文件类型进行排除。
+## 6. Citation
+
+If this repository or the HDLR-RAG method is used in academic work, please cite the corresponding manuscript:
+
+> HDLR-RAG: An Agricultural Knowledge Question Answering Method Integrating Hierarchical Dual Path Evidence Retrieval and Lexical Enhancement Learning Sorting.
