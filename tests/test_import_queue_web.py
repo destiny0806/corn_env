@@ -37,7 +37,7 @@ class ImportQueueWebTest(unittest.TestCase):
             client = TestClient(server.app)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 
@@ -70,7 +70,7 @@ class ImportQueueWebTest(unittest.TestCase):
             client = TestClient(server.app)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 
@@ -119,7 +119,7 @@ class ImportQueueWebTest(unittest.TestCase):
             client = TestClient(server.app)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 
@@ -157,14 +157,14 @@ class ImportQueueWebTest(unittest.TestCase):
             client = TestClient(server.app)
             blocked_role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
                 headers={"Origin": "https://evil.example"},
             )
             self.assertEqual(blocked_role.status_code, 403, blocked_role.text)
 
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 
@@ -198,7 +198,7 @@ class ImportQueueWebTest(unittest.TestCase):
             client = TestClient(server.app)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>适禾农业知识服务与管理系统</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=20261025-audit14" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261218-login-light-v143" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261223-three-role-v145" />
 </head>
 <body class="auth-pending">
   <div class="login-screen" id="loginScreen" aria-labelledby="loginTitle">
@@ -37,7 +37,7 @@
           </div>
           <div class="login-feature">
             <span>03</span>
-            <div><b>角色分权</b><small>普通用户问答检索，管理员维护知识库</small></div>
+            <div><b>角色分权</b><small>游客与管理员只读查看，超级管理员维护知识库</small></div>
           </div>
         </div>
         <p class="login-story-foot">适禾农业知识服务与管理系统 · 演示环境</p>
@@ -46,46 +46,39 @@
       <section class="login-panel">
         <div class="login-card">
           <div class="login-card-head">
-            <span class="login-card-kicker">ACCOUNT ACCESS</span>
-            <h2>登录系统</h2>
-            <p>选择账号身份，输入账号与密码进入对应工作区。</p>
+            <span class="login-card-kicker">EXPERIENCE ACCESS</span>
+            <h2>选择体验身份</h2>
+            <p>游客与管理员体验账户点击即可进入；超级管理员需要输入密码验证后进入。</p>
           </div>
 
-          <div class="login-role-tabs" role="tablist" aria-label="选择登录身份">
-            <button class="login-role-tab active" type="button" role="tab" aria-selected="true" data-login-role="user">普通用户</button>
-            <button class="login-role-tab" type="button" role="tab" aria-selected="false" data-login-role="admin">系统管理员</button>
-          </div>
-          <p class="login-role-note" id="loginRoleNote">普通用户可访问首页、智能助手与知识图谱，不具备知识库管理权限。</p>
-
-          <form class="login-form" id="loginForm" novalidate>
-            <label class="login-field" for="loginUsername">
-              <span>账号</span>
-              <input id="loginUsername" name="username" type="text" maxlength="64" autocomplete="username" placeholder="请输入登录账号" spellcheck="false" />
-            </label>
-            <label class="login-field" for="loginPassword">
-              <span>密码</span>
-              <span class="login-password-wrap">
-                <input id="loginPassword" name="password" type="password" maxlength="256" autocomplete="current-password" placeholder="请输入登录密码" />
-                <button type="button" id="loginPasswordToggle" aria-label="显示密码">显示</button>
+          <div class="login-experience-list" id="loginExperienceList" role="group" aria-label="选择体验账户">
+            <button class="login-experience-card" type="button" data-experience-role="user">
+              <span class="login-experience-mark">游</span>
+              <span class="login-experience-copy">
+                <b>游客体验账户</b>
+                <small>智能问答、证据回溯与知识图谱浏览</small>
               </span>
-            </label>
-            <div class="login-error" id="loginError" role="alert" hidden></div>
-            <button class="login-submit" id="loginSubmit" type="submit">
-              <span id="loginSubmitText">登录系统</span>
-              <span aria-hidden="true">→</span>
+              <span class="login-experience-enter" aria-hidden="true">进入 →</span>
             </button>
-          </form>
-
-          <div class="login-demo">
-            <div class="login-demo-head">
-              <b>演示账号</b>
-              <small>点击账号可快速填入用户名</small>
-            </div>
-            <div class="login-account-list" id="loginAccountList">
-              <span class="login-account-loading">正在读取演示账号…</span>
-            </div>
-            <p class="login-demo-hint">演示密码见用户手册；管理员账号可进入知识库管理与版本发布。</p>
+            <button class="login-experience-card login-experience-card-admin" type="button" data-experience-role="admin">
+              <span class="login-experience-mark">管</span>
+              <span class="login-experience-copy">
+                <b>管理员体验账户</b>
+                <small>只读查看知识库、审核记录与发布版本</small>
+              </span>
+              <span class="login-experience-enter" aria-hidden="true">进入 →</span>
+            </button>
+            <button class="login-experience-card login-experience-card-superadmin" type="button" data-experience-role="superadmin">
+              <span class="login-experience-mark">超</span>
+              <span class="login-experience-copy">
+                <b>超级管理员账户</b>
+                <small>输入密码后进入，可导入、编辑、审核和发布知识库数据</small>
+              </span>
+              <span class="login-experience-enter" aria-hidden="true">验证进入 →</span>
+            </button>
           </div>
+          <div class="login-error" id="loginError" role="alert" hidden></div>
+          <p class="login-demo-hint">游客与管理员免密进入；超级管理员需密码验证。登录后不可自行切换身份。</p>
         </div>
       </section>
     </div>
@@ -122,8 +115,9 @@
         <label class="role-switch" id="roleSwitch" title="当前登录身份">
           <span class="role-avatar" id="roleAvatar">普</span>
           <select id="roleSelect" aria-label="当前登录身份" disabled>
-            <option value="user">普通用户</option>
-            <option value="admin">系统管理员</option>
+            <option value="user">游客</option>
+            <option value="admin">管理员</option>
+            <option value="superadmin">超级管理员</option>
           </select>
         </label>
         <button class="logout-btn" id="logoutBtn" type="button" title="退出当前账号">退出</button>
@@ -216,22 +210,23 @@
             <div class="home-principle-login">
               <span>04</span>
               <div class="home-login-principle-body">
-                <p><b>账号与角色</b>普通用户与管理员分权进入</p>
-                <div class="home-login-preview" role="img" aria-label="登录界面预览：普通用户与系统管理员双角色登录">
+                <p><b>账号与角色</b>游客与管理员免密只读，超级管理员验证后维护</p>
+                <div class="home-login-preview" role="img" aria-label="登录界面预览：游客与管理员体验账户点击进入，超级管理员密码验证进入">
                   <div class="home-login-preview-top" aria-hidden="true">
                     <i class="home-login-preview-mark"></i>
-                    <span>系统登录</span>
+                    <span>体验入口</span>
                     <small>适禾</small>
                   </div>
                   <div class="home-login-preview-tabs" aria-hidden="true">
-                    <span class="active">普通用户</span>
-                    <span>系统管理员</span>
+                    <span class="active">游客体验</span>
+                    <span>管理员体验</span>
+                    <span>超级管理员</span>
                   </div>
                   <div class="home-login-preview-fields" aria-hidden="true">
-                    <div><i></i><span>请输入登录账号</span></div>
-                    <div><i></i><span>请输入登录密码</span></div>
+                    <div><i></i><span>点击体验账户</span></div>
+                    <div><i></i><span>超级管理员验证密码</span></div>
                   </div>
-                  <div class="home-login-preview-submit" aria-hidden="true">登录系统 <span>→</span></div>
+                  <div class="home-login-preview-submit" aria-hidden="true">进入对应工作区 <span>→</span></div>
                 </div>
               </div>
             </div>
@@ -390,14 +385,14 @@
       <div class="workspace-inner">
         <header class="workspace-head kb-head">
           <div class="workspace-head-copy">
-            <span class="workspace-kicker">知识运营 / 系统管理员</span>
+            <span class="workspace-kicker" id="kbWorkspaceKicker">知识运营 / 管理员</span>
             <h1>知识库管理</h1>
             <p>核对文献边界、章节结构、证据与结构化事实。编辑先进入工作副本，经重建与发布后才影响在线问答。</p>
           </div>
           <div class="workspace-head-side">
             <span class="workspace-backend-state" id="adminBackendState">权限校验中</span>
             <span class="workspace-version" id="kbDatasetBadge">知识库读取中</span>
-            <span class="workspace-role-badge">系统管理员</span>
+            <span class="workspace-role-badge" id="kbWorkspaceRoleBadge">管理员</span>
           </div>
         </header>
 
@@ -751,7 +746,7 @@
                 <span class="kb-detail-seal">证</span>
                 <h2>选择一篇文献</h2>
                 <p>按章节、文本块、知识点、证据、结构化事实与风险逐层查看。</p>
-                <small>普通用户无法访问本页或调用知识库接口。</small>
+                <small>游客无法访问本页；管理员仅可只读查看。</small>
               </div>
             </div>
           </aside>
@@ -828,7 +823,7 @@
             <p>从病害、药剂、品种和地区之间的关系出发，查看每条联系背后的文献依据。</p>
           </div>
           <div class="workspace-head-side">
-            <span class="graph-role-copy" id="graphRoleCopy">普通用户 · 只展示一跳关系</span>
+            <span class="graph-role-copy" id="graphRoleCopy">游客 · 只展示一跳关系</span>
             <span class="workspace-version" id="graphVersionBadge">v30 图谱 · 读取中</span>
           </div>
         </header>
@@ -906,6 +901,35 @@
 
   </div>
 
+  <dialog class="login-password-dialog" id="superAdminLoginDialog" aria-labelledby="superAdminLoginTitle">
+    <form class="login-password-shell" id="superAdminLoginForm">
+      <header class="login-password-head">
+        <span class="login-password-kicker">SUPER ADMIN ACCESS</span>
+        <h2 id="superAdminLoginTitle">超级管理员验证</h2>
+        <p>请输入超级管理员密码，验证通过后可维护知识库数据。</p>
+      </header>
+      <label class="login-field" for="superAdminPassword">
+        <span>密码</span>
+        <input id="superAdminPassword" name="password" type="password" maxlength="256" autocomplete="current-password" required placeholder="请输入超级管理员密码" />
+      </label>
+      <div class="login-error" id="superAdminLoginError" role="alert" hidden></div>
+      <footer class="login-password-actions">
+        <button type="button" class="login-password-cancel" id="superAdminLoginCancelBtn">取消</button>
+        <button type="submit" class="login-password-submit" id="superAdminLoginSubmitBtn">验证并进入</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="permission-dialog" id="permissionDeniedDialog" aria-labelledby="permissionDeniedTitle">
+    <form method="dialog" class="permission-shell">
+      <span class="permission-mark" aria-hidden="true">锁</span>
+      <span class="permission-kicker">READ ONLY</span>
+      <h2 id="permissionDeniedTitle">没有数据修改权限</h2>
+      <p id="permissionDeniedCopy">当前账户只能查看和检索，不能导入、编辑、审核、删除或发布知识库数据。</p>
+      <button type="submit" class="permission-close">我知道了</button>
+    </form>
+  </dialog>
+
   <dialog class="source-doc-dialog" id="sourceDocDialog" aria-labelledby="sourceDocTitle">
     <div class="source-doc-shell">
       <header class="source-doc-head">
@@ -935,6 +959,6 @@
     </div>
   </dialog>
   <div class="toast" id="toast"></div>
-  <script src="/static/app.js?v=20261218-role-lock-v142" defer></script>
+  <script src="/static/app.js?v=20261223-three-role-v145" defer></script>
 </body>
 </html>

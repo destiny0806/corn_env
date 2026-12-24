@@ -161,7 +161,7 @@ class NormalizationReviewTest(unittest.TestCase):
             self.assertEqual(forbidden.status_code, 403, forbidden.text)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
             summary = client.get(
@@ -215,7 +215,7 @@ class NormalizationReviewTest(unittest.TestCase):
             client = TestClient(server.app)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
             applied = client.post(

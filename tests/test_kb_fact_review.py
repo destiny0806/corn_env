@@ -288,7 +288,7 @@ class FactReviewTest(unittest.TestCase):
             self.assertEqual(forbidden.status_code, 403, forbidden.text)
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
             summary = client.get("/api/admin/kb/releases/release_review_001/review/summary")

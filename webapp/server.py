@@ -135,7 +135,12 @@ from webapp.kb_risk_review import (
     KnowledgeRiskReviewStore,
     RiskReviewError,
 )
-from webapp.auth import authenticate_account, get_public_account, list_public_accounts
+from webapp.auth import (
+    authenticate_account,
+    get_experience_account,
+    get_public_account,
+    list_public_accounts,
+)
 from webapp.knowledge_base import KnowledgeBaseStore, KnowledgeBaseUnavailable, _search_text
 from webapp.import_audit import ImportAuditLog, SlidingWindowLimiter
 from webapp.knowledge_graph import (
@@ -282,7 +287,11 @@ KB_WRITE_ALLOWED_ORIGINS = {
     if value.strip()
 }
 
-ROLE_LABELS = {"user": "普通用户", "admin": "系统管理员"}
+ROLE_LABELS = {
+    "user": "游客",
+    "admin": "管理员",
+    "superadmin": "超级管理员",
+}
 ROLE_CAPABILITIES: Dict[str, List[str]] = {
     "user": [
         "assistant:use",
@@ -291,6 +300,16 @@ ROLE_CAPABILITIES: Dict[str, List[str]] = {
         "case:own",
     ],
     "admin": [
+        "assistant:use",
+        "citation:read",
+        "graph:read",
+        "graph:admin",
+        "graph:export",
+        "case:own",
+        "kb:read",
+        "admin:overview",
+    ],
+    "superadmin": [
         "assistant:use",
         "citation:read",
         "graph:read",
@@ -323,6 +342,12 @@ PIPELINES: Dict[str, AgenticRetrievalPipeline] = {}
 PLAN_CACHE: Dict[str, Dict[str, Any]] = {}
 PLAN_CACHE_LOCK = threading.Lock()
 PLAN_CACHE_LOADED = False
+RUNTIME_PLAN_CACHE_TTL_S = max(0.0, float(os.getenv("WEB_PLAN_CACHE_TTL_S", "1800")))
+RUNTIME_PLAN_CACHE_MAX_ENTRIES = max(
+    1, int(os.getenv("WEB_PLAN_CACHE_MAX_ENTRIES", "512"))
+)
+RUNTIME_PLAN_CACHE: OrderedDict[str, Dict[str, Any]] = OrderedDict()
+RUNTIME_PLAN_CACHE_LOCK = threading.Lock()
 RETRIEVAL_CACHE_TTL_S = max(0.0, float(os.getenv("WEB_RETRIEVAL_CACHE_TTL_S", "1800")))
 RETRIEVAL_CACHE_MAX_ENTRIES = max(1, int(os.getenv("WEB_RETRIEVAL_CACHE_MAX_ENTRIES", "256")))
 RETRIEVAL_CACHE_VERSION = os.getenv("WEB_RETRIEVAL_CACHE_VERSION", "retrieval-v2-qcr3").strip() or "retrieval-v2-qcr3"
@@ -413,14 +438,18 @@ class QueryRequest(BaseModel):
 
 
 class RoleRequest(BaseModel):
-    role: str = Field(..., pattern="^(user|admin)$")
+    role: str = Field(..., pattern="^(user|admin|superadmin)$")
     access_code: Optional[str] = Field(default=None, max_length=512)
 
 
 class LoginRequest(BaseModel):
     username: str = Field(..., min_length=2, max_length=64)
     password: str = Field(..., min_length=1, max_length=256)
-    role: Optional[str] = Field(default=None, pattern="^(user|admin)$")
+    role: Optional[str] = Field(default=None, pattern="^(user|admin|superadmin)$")
+
+
+class ExperienceLoginRequest(BaseModel):
+    role: str = Field(..., pattern="^(user|admin|superadmin)$")
 
 
 class ImportLeaseRequest(BaseModel):
@@ -592,14 +621,21 @@ def _set_role_cookie(
 
 def require_admin(request: Request) -> Dict[str, Any]:
     session = _current_role_session(request)
-    if not session.get("authenticated") or session.get("role") != "admin":
+    if not session.get("authenticated") or session.get("role") not in {"admin", "superadmin"}:
         raise HTTPException(status_code=403, detail="需要系统管理员权限")
+    return session
+
+
+def require_super_admin(request: Request) -> Dict[str, Any]:
+    session = _current_role_session(request)
+    if not session.get("authenticated") or session.get("role") != "superadmin":
+        raise HTTPException(status_code=403, detail="当前账户为只读权限，没有数据修改权限")
     return session
 
 
 def _is_admin_request(request: Request) -> bool:
     session = _current_role_session(request)
-    return bool(session.get("authenticated") and session.get("role") == "admin")
+    return bool(session.get("authenticated") and session.get("role") in {"admin", "superadmin"})
 
 
 def _warm_runtime_stores(dataset_dir: str | Path) -> Dict[str, Any]:
@@ -725,6 +761,34 @@ def _load_plan_cache() -> None:
         PLAN_CACHE_LOADED = True
 
 
+def _runtime_plan_cache_get(key: str) -> Optional[Dict[str, Any]]:
+    if RUNTIME_PLAN_CACHE_TTL_S <= 0:
+        return None
+    now = time.monotonic()
+    with RUNTIME_PLAN_CACHE_LOCK:
+        entry = RUNTIME_PLAN_CACHE.get(key)
+        if entry is None:
+            return None
+        if now - float(entry.get("created_at") or 0.0) > RUNTIME_PLAN_CACHE_TTL_S:
+            RUNTIME_PLAN_CACHE.pop(key, None)
+            return None
+        RUNTIME_PLAN_CACHE.move_to_end(key)
+        return deepcopy(entry.get("plan") or {})
+
+
+def _runtime_plan_cache_store(key: str, plan: Dict[str, Any]) -> None:
+    if RUNTIME_PLAN_CACHE_TTL_S <= 0 or not plan:
+        return
+    with RUNTIME_PLAN_CACHE_LOCK:
+        RUNTIME_PLAN_CACHE[key] = {
+            "created_at": time.monotonic(),
+            "plan": deepcopy(plan),
+        }
+        RUNTIME_PLAN_CACHE.move_to_end(key)
+        while len(RUNTIME_PLAN_CACHE) > RUNTIME_PLAN_CACHE_MAX_ENTRIES:
+            RUNTIME_PLAN_CACHE.popitem(last=False)
+
+
 _RETRIEVAL_CONTEXT_FIELDS = (
     "location",
     "region",
@@ -753,6 +817,7 @@ def _retrieval_cache_key(
     top_k: int,
     use_llm_auditor: bool,
     session_context: Optional[Dict[str, Any]] = None,
+    plan: Optional[Dict[str, Any]] = None,
 ) -> str:
     context = session_context or {}
     context_fingerprint = {
@@ -767,6 +832,7 @@ def _retrieval_cache_key(
         "mode": mode,
         "top_k": int(top_k),
         "use_llm_auditor": bool(use_llm_auditor),
+        "plan": plan or {},
         "qcr3": {
             "enabled": QCR3_ENABLED,
             "fusion_top_k": QCR3_FUSION_TOP_K,
@@ -826,6 +892,7 @@ def _answer_cache_key(
     top_k: int,
     use_llm_auditor: bool,
     session_context: Optional[Dict[str, Any]] = None,
+    plan: Optional[Dict[str, Any]] = None,
 ) -> str:
     retrieval_key = _retrieval_cache_key(
         question,
@@ -833,6 +900,7 @@ def _answer_cache_key(
         top_k=top_k,
         use_llm_auditor=use_llm_auditor,
         session_context=session_context,
+        plan=plan,
     )
     payload = {
         "version": ANSWER_CACHE_VERSION,
@@ -845,7 +913,11 @@ def _answer_cache_key(
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _answer_cache_get(key: str) -> Optional[Dict[str, Any]]:
+def _answer_cache_get(
+    key: str,
+    *,
+    allow_live_weather: bool = False,
+) -> Optional[Dict[str, Any]]:
     if ANSWER_CACHE_TTL_S <= 0:
         with ANSWER_CACHE_LOCK:
             ANSWER_CACHE_STATS["misses"] += 1
@@ -860,17 +932,26 @@ def _answer_cache_get(key: str) -> Optional[Dict[str, Any]]:
             ANSWER_CACHE.pop(key, None)
             ANSWER_CACHE_STATS["misses"] += 1
             return None
+        if entry.get("weather_dependent") and not allow_live_weather:
+            ANSWER_CACHE_STATS["misses"] += 1
+            return None
         ANSWER_CACHE.move_to_end(key)
         ANSWER_CACHE_STATS["hits"] += 1
         return entry.get("answer")
 
 
-def _answer_cache_store(key: str, answer: Dict[str, Any]) -> None:
+def _answer_cache_store(
+    key: str,
+    answer: Dict[str, Any],
+    *,
+    weather_dependent: bool = False,
+) -> None:
     if ANSWER_CACHE_TTL_S <= 0 or not answer:
         return
     with ANSWER_CACHE_LOCK:
         ANSWER_CACHE[key] = {
             "created_at": time.monotonic(),
+            "weather_dependent": bool(weather_dependent),
             "answer": deepcopy(answer),
         }
         ANSWER_CACHE.move_to_end(key)
@@ -1987,7 +2068,12 @@ app.add_middleware(
 async def enforce_same_origin_writes(request: Request, call_next):
     path = request.url.path
     protected = (
-        path in {"/api/session/role", "/api/auth/login", "/api/auth/logout"}
+        path in {
+            "/api/session/role",
+            "/api/auth/enter",
+            "/api/auth/login",
+            "/api/auth/logout",
+        }
         or path.startswith("/api/admin/")
     )
     if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"} and protected:
@@ -2019,11 +2105,51 @@ def api_session(request: Request) -> Dict[str, Any]:
 
 @app.get("/api/auth/accounts")
 def api_auth_accounts() -> Dict[str, Any]:
+    role_order = {"user": 0, "admin": 1, "superadmin": 2}
     accounts = sorted(
         list_public_accounts(),
-        key=lambda item: (0 if item.get("role") == "user" else 1, item.get("username") or ""),
+        key=lambda item: (role_order.get(item.get("role"), 9), item.get("username") or ""),
     )
     return {"ok": True, "accounts": accounts}
+
+
+@app.post("/api/auth/enter")
+def api_auth_enter(
+    req: ExperienceLoginRequest,
+    request: Request,
+    response: Response,
+) -> Dict[str, Any]:
+    if req.role == "superadmin":
+        raise HTTPException(
+            status_code=403,
+            detail="超级管理员账户需要通过密码验证后进入",
+        )
+    current = _current_role_session(request)
+    if current.get("authenticated") and current.get("role") != req.role:
+        raise HTTPException(
+            status_code=403,
+            detail="当前会话已登录，请先退出后再切换体验账户",
+        )
+    account = get_experience_account(req.role)
+    if account is None:
+        raise HTTPException(status_code=404, detail="体验账户不存在")
+    _set_role_cookie(
+        response,
+        account["role"],
+        username=account["username"],
+        display_name=account["display_name"],
+    )
+    session = {
+        "role": account["role"],
+        "username": account["username"],
+        "display_name": account["display_name"],
+        "authenticated": True,
+        "exp": int(time.time()) + SESSION_TTL_S,
+    }
+    return {
+        "ok": True,
+        **_public_role_session(session),
+    }
 
 
 @app.post("/api/auth/login")
@@ -2235,14 +2361,8 @@ def api_admin_overview(session: Dict[str, Any] = Depends(require_admin)) -> Dict
             "evidence": runtime.get("graph_summary", {}).get("evidence"),
         },
         "data_sources": data_sources,
-        "admin_actions": [
-            "kb:read",
-            "kb:write",
-            "kb:delete",
-            "task:manage",
-            "quality:manage",
-            "graph:admin",
-        ],
+        "admin_actions": list(ROLE_CAPABILITIES.get(session.get("role"), [])),
+        "read_only": session.get("role") != "superadmin",
     }
 
 
@@ -2340,7 +2460,7 @@ def api_admin_kb_release_normalization_candidate(
 def api_admin_kb_release_normalization_decisions(
     release_id: str,
     payload: NormalizationReviewDecisionRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_NORMALIZATION_REVIEW.decide(
@@ -2359,7 +2479,7 @@ def api_admin_kb_release_normalization_decisions(
 def api_admin_kb_release_normalization_apply(
     release_id: str,
     actor: str = "系统管理员",
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         root = release_dir(KB_RELEASE_ROOT, release_id)
@@ -2450,7 +2570,7 @@ def api_admin_kb_release_review_candidate(
 def api_admin_kb_release_review_decisions(
     release_id: str,
     payload: FactReviewDecisionRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_FACT_REVIEW.decide(
@@ -2470,7 +2590,7 @@ def api_admin_kb_release_review_decisions(
 def api_admin_kb_release_review_apply(
     release_id: str,
     actor: str = "系统管理员",
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         root = release_dir(KB_RELEASE_ROOT, release_id)
@@ -2515,7 +2635,7 @@ async def api_admin_kb_release_publish(
     release_id: str,
     confirm: bool = False,
     actor: str = "系统管理员",
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     if not confirm:
         raise HTTPException(status_code=400, detail="发布活动版本需要 confirm=true")
@@ -2570,7 +2690,7 @@ async def api_admin_kb_publication_rollback(
     target_release_id: str = "",
     confirm: bool = False,
     actor: str = "系统管理员",
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     if not confirm:
         raise HTTPException(status_code=400, detail="回滚活动版本需要 confirm=true")
@@ -2826,7 +2946,7 @@ def api_admin_kb_document(
 def api_admin_kb_review_risks(
     doc_id: int,
     payload: RiskReviewRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     finding_ids = list(payload.finding_ids)
     if payload.finding_id:
@@ -2852,7 +2972,7 @@ def api_admin_kb_review_risks(
 @app.post("/api/admin/kb/risks/cancel-open")
 def api_admin_kb_cancel_open_risks(
     payload: CancelOpenRiskRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -2966,7 +3086,7 @@ def api_admin_kb_document_facts(
 def api_admin_kb_create_evidence_draft(
     doc_id: int,
     payload: EvidenceDraftRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -2989,7 +3109,7 @@ def api_admin_kb_update_evidence_draft(
     doc_id: int,
     evidence_uid: str,
     payload: EvidenceDraftRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -3014,7 +3134,7 @@ def api_admin_kb_update_evidence_draft(
 def api_admin_kb_delete_evidence_draft(
     doc_id: int,
     evidence_uid: str,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -3038,7 +3158,7 @@ def api_admin_kb_delete_evidence_draft(
 def api_admin_kb_create_fact_draft(
     doc_id: int,
     payload: FactDraftRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -3061,7 +3181,7 @@ def api_admin_kb_update_fact_draft(
     doc_id: int,
     fact_id: str,
     payload: FactDraftRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -3086,7 +3206,7 @@ def api_admin_kb_update_fact_draft(
 def api_admin_kb_delete_fact_draft(
     doc_id: int,
     fact_id: str,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         runtime = _runtime_data()
@@ -3120,7 +3240,7 @@ def api_admin_kb_drafts(
 @app.delete("/api/admin/kb/drafts/{draft_id}")
 def api_admin_kb_discard_draft(
     draft_id: str,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_DRAFT_STORE.discard_draft(
@@ -3159,7 +3279,7 @@ def api_admin_kb_import_jobs(
 @app.post("/api/admin/kb/import/leases/recover")
 def api_admin_kb_import_recover_leases(
     limit: int = 200,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_INGESTION.recover_expired_jobs(limit=limit)
@@ -3182,7 +3302,7 @@ def api_admin_kb_import_job(
 def api_admin_kb_import_heartbeat(
     doc_id: int,
     payload: ImportLeaseRequest,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_INGESTION.heartbeat(
@@ -3199,7 +3319,7 @@ def api_admin_kb_import_heartbeat(
 @app.post("/api/admin/kb/import/jobs/{doc_id}/retry")
 def api_admin_kb_import_retry(
     doc_id: int,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_INGESTION.retry(doc_id)
@@ -3213,7 +3333,7 @@ def api_admin_kb_import_retry(
 def api_admin_kb_import_delete(
     doc_id: int,
     reason: str = "",
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         job = KB_INGESTION.get_job(doc_id)["document"]
@@ -3232,7 +3352,7 @@ def api_admin_kb_import_delete(
 @app.post("/api/admin/kb/import/jobs/{doc_id}/restore")
 def api_admin_kb_import_restore(
     doc_id: int,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return KB_INGESTION.restore(doc_id)
@@ -3256,7 +3376,7 @@ async def api_admin_kb_import_stage(
     request: Request,
     filename: str,
     revision_of: Optional[int] = None,
-    session: Dict[str, Any] = Depends(require_admin),
+    session: Dict[str, Any] = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     content_length = _as_int_header(request.headers.get("content-length"))
     client = (request.client.host if request.client else "") or "unknown"
@@ -3462,14 +3582,14 @@ async def api_query(req: QueryRequest) -> Dict[str, Any]:
         started = time.time()
         _load_plan_cache()
         pipeline = _get_pipeline(req.mode)
-        plan = (
-            PLAN_CACHE.get(question)
-            if req.replay_plan and not _looks_weather_related(question)
-            else None
-        )
+        planner_question = _merge_session_context(question, req.session_context)
+        plan = None
+        if req.replay_plan and not _looks_weather_related(question):
+            plan = PLAN_CACHE.get(question)
+        if plan is None and req.replay_plan and req.use_llm_planner:
+            plan = _runtime_plan_cache_get(planner_question)
         used_cached_plan = plan is not None
         use_llm_planner = bool(req.use_llm_planner and plan is None)
-        planner_question = _merge_session_context(question, req.session_context)
         used_cached_retrieval = False
         used_cached_answer = False
 
@@ -3486,12 +3606,15 @@ async def api_query(req: QueryRequest) -> Dict[str, Any]:
                 configure_llm_runtime(max_calls=0, reset=True)
                 if plan is None:
                     plan = pipeline.prepare_plan(planner_question)
+                    if req.replay_plan and req.use_llm_planner:
+                        _runtime_plan_cache_store(planner_question, plan)
                 cache_key = _retrieval_cache_key(
                     question,
                     mode=req.mode,
                     top_k=int(req.top_k),
                     use_llm_auditor=bool(req.use_llm_auditor),
                     session_context=req.session_context,
+                    plan=plan,
                 )
                 answer_key = _answer_cache_key(
                     question,
@@ -3499,17 +3622,18 @@ async def api_query(req: QueryRequest) -> Dict[str, Any]:
                     top_k=int(req.top_k),
                     use_llm_auditor=bool(req.use_llm_auditor),
                     session_context=req.session_context,
+                    plan=plan,
                 )
                 cached = None
                 if not (plan or {}).get("need_clarification"):
                     cached = _retrieval_cache_get(cache_key)
                 cached_answer = None
-                if (
-                    cached is not None
-                    and req.use_llm_synthesizer
-                    and WEATHER_MODE in {"replay", "historical_replay"}
-                ):
-                    cached_answer = _answer_cache_get(answer_key)
+                if cached is not None and req.use_llm_synthesizer:
+                    cached_answer = _answer_cache_get(
+                        answer_key,
+                        allow_live_weather=WEATHER_MODE
+                        in {"replay", "historical_replay"},
+                    )
                 if cached is not None:
                     used_cached_retrieval = True
                     used_cached_answer = cached_answer is not None
@@ -3532,7 +3656,21 @@ async def api_query(req: QueryRequest) -> Dict[str, Any]:
                     and not used_cached_answer
                     and not (plan or {}).get("need_clarification")
                 ):
-                    _answer_cache_store(answer_key, state.get("answer") or {})
+                    weather = state.get("weather") or {}
+                    weather_dependent = (
+                        WEATHER_MODE not in {"replay", "historical_replay"}
+                        and bool(
+                            weather.get("values")
+                            or weather.get("current")
+                            or (weather.get("forecast") or {}).get("days")
+                            or weather.get("status") == "error"
+                        )
+                    )
+                    _answer_cache_store(
+                        answer_key,
+                        state.get("answer") or {},
+                        weather_dependent=weather_dependent,
+                    )
             finally:
                 pipeline.use_llm_planner = old_planner
                 pipeline.use_llm_auditor = old_auditor

@@ -9,40 +9,26 @@ from typing import Any, Dict, List, Optional, Tuple
 PBKDF2_ITERATIONS = 310000
 
 _ACCOUNT_RECORDS: Dict[str, Dict[str, Any]] = {
-    "admin01": {
-        "username": "admin01",
-        "display_name": "管理员 01",
-        "role": "admin",
-        "role_label": "系统管理员",
-        "password_hash": "pbkdf2_sha256$310000$EBwIq1SRl3Xm3szlyRhfmg$YysKWoNu3cRzBm14KZKBNhUQ3EK_0nWFn7-68I36TEo",
-    },
-    "admin02": {
-        "username": "admin02",
-        "display_name": "管理员 02",
-        "role": "admin",
-        "role_label": "系统管理员",
-        "password_hash": "pbkdf2_sha256$310000$HFDnsAXzzN2ul9p3_2oBhA$OHlHARSUHzhAVgKJPh0f5dD9rZgVf4DT5svncLb-UBI",
-    },
-    "farmer01": {
-        "username": "farmer01",
-        "display_name": "种植户 01",
+    "guest01": {
+        "username": "guest01",
+        "display_name": "游客体验账户",
         "role": "user",
-        "role_label": "普通用户",
+        "role_label": "游客",
         "password_hash": "pbkdf2_sha256$310000$HrbojxlFNVOZYNmmwuMC6Q$cIcIOlqtekGJ8jUFYChcJe1jtD_hkSsDACYLX62-SiU",
     },
-    "agronomist01": {
-        "username": "agronomist01",
-        "display_name": "农技员 01",
-        "role": "user",
-        "role_label": "普通用户",
-        "password_hash": "pbkdf2_sha256$310000$cCAap_Dj4ozrT5hNA-UDrQ$Ed-izWtwYV6ka4dkUNtDh0hzvUqz3DC5DA00aI1C0Xs",
+    "admin01": {
+        "username": "admin01",
+        "display_name": "管理员体验账户",
+        "role": "admin",
+        "role_label": "管理员",
+        "password_hash": "pbkdf2_sha256$310000$EBwIq1SRl3Xm3szlyRhfmg$YysKWoNu3cRzBm14KZKBNhUQ3EK_0nWFn7-68I36TEo",
     },
-    "viewer01": {
-        "username": "viewer01",
-        "display_name": "访客 01",
-        "role": "user",
-        "role_label": "普通用户",
-        "password_hash": "pbkdf2_sha256$310000$uUmZJqemDenGbm16-oyjNw$dZEleSSElNfFZKZr68xmPilT3XXETAVNQOHf6OLO1SQ",
+    "superadmin01": {
+        "username": "superadmin01",
+        "display_name": "超级管理员账户",
+        "role": "superadmin",
+        "role_label": "超级管理员",
+        "password_hash": "pbkdf2_sha256$310000$HvVVtU9ohUWR4dyu6i6ghQ$NEYU87jafV2v0HAH-ApND1YBppBQ1r-HyuCJakdnd3c",
     },
 }
 
@@ -98,6 +84,13 @@ def get_public_account(username: str) -> Optional[Dict[str, Any]]:
         return None
     record = _ACCOUNT_RECORDS.get(normalized)
     return public_account(record) if record else None
+
+
+def get_experience_account(role: str) -> Optional[Dict[str, Any]]:
+    for record in _ACCOUNT_RECORDS.values():
+        if record.get("role") == role:
+            return public_account(record)
+    return None
 
 
 def authenticate_account(

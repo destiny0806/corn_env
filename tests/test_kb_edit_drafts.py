@@ -295,7 +295,7 @@ class KnowledgeBaseDraftTest(unittest.TestCase):
 
             role = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(role.status_code, 200, role.text)
 

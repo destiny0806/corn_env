@@ -6,19 +6,24 @@
   const SETTINGS_KEY = "care_rag_web_settings_v2";
   const ROLE_META = {
     user: {
-      label: "普通用户",
-      avatar: "普",
-      graphHint: "普通用户 · 只展示一跳关系",
+      label: "游客",
+      avatar: "游",
+      graphHint: "游客 · 只展示一跳关系",
     },
     admin: {
-      label: "系统管理员",
+      label: "管理员",
       avatar: "管",
-      graphHint: "系统管理员 · 可进行完整图谱查询",
+      graphHint: "管理员 · 只读查看与完整图谱查询",
+    },
+    superadmin: {
+      label: "超级管理员",
+      avatar: "超",
+      graphHint: "超级管理员 · 可进行图谱查询和数据维护",
     },
   };
   const WEATHER_REFRESH_MS = 15 * 60 * 1000;
   const FIRST_TURN_MIN_DISPLAY_MS = 1000;
-  const CACHED_ANSWER_MIN_DISPLAY_MS = 4200;
+  const CACHED_ANSWER_MIN_DISPLAY_MS = 0;
   const GRAPH_LIMITS = Object.freeze({
     oneHop: 72,
     twoHop: 96,
@@ -64,9 +69,6 @@
     authenticated: false,
     username: "",
     displayName: "",
-    loginRole: "user",
-    loginAccounts: [],
-    loginAccountsLoaded: false,
     loginSubmitting: false,
     appInitialized: false,
     kb: {
@@ -825,7 +827,33 @@
   }
 
   function isAdmin() {
-    return state.role === "admin";
+    return state.role === "admin" || state.role === "superadmin";
+  }
+
+  function isSuperAdmin() {
+    return state.role === "superadmin";
+  }
+
+  function showPermissionDenied() {
+    const dialog = $("permissionDeniedDialog");
+    const copy = $("permissionDeniedCopy");
+    if (copy) {
+      copy.textContent = state.role === "user"
+        ? "当前为游客账户，只能进行问答和浏览图谱，不能访问或修改知识库数据。"
+        : "当前为管理员只读账户，可以查看和检索，但不能导入、编辑、审核、删除或发布知识库数据。";
+    }
+    if (dialog && typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (dialog) dialog.setAttribute("open", "");
+    toast("没有数据修改权限，请使用超级管理员账户");
+  }
+
+  function requireSuperAdmin() {
+    if (isSuperAdmin()) return true;
+    showPermissionDenied();
+    return false;
   }
 
   function canAccessView(view) {
@@ -854,6 +882,10 @@
     }
     const roleAvatar = $("roleAvatar");
     if (roleAvatar) roleAvatar.textContent = meta.avatar;
+    const kbRoleBadge = $("kbWorkspaceRoleBadge");
+    if (kbRoleBadge) kbRoleBadge.textContent = isSuperAdmin() ? "超级管理员 · 可修改" : "管理员 · 只读";
+    const kbWorkspaceKicker = $("kbWorkspaceKicker");
+    if (kbWorkspaceKicker) kbWorkspaceKicker.textContent = isSuperAdmin() ? "知识运营 / 超级管理员" : "知识运营 / 管理员（只读）";
 
     document.querySelectorAll(".navbtn[data-access='admin']").forEach((button) => {
       button.hidden = !isAdmin();
@@ -870,6 +902,14 @@
       state.kb.revisionTarget = null;
       toggleKbImportPanel(false);
     }
+    if (!isSuperAdmin()) {
+      ["kbAssetEditDialog", "kbRiskReviewDialog", "kbDeleteDialog"].forEach((id) => {
+        const dialog = $(id);
+        if (dialog?.open && typeof dialog.close === "function") dialog.close();
+      });
+      state.kb.deleteTarget = null;
+      state.kb.riskReviewTarget = null;
+    }
     state.graph.payload = null;
     updateGraphMode();
 
@@ -881,7 +921,7 @@
         detailBody.innerHTML = `
           <div class="graph-detail-empty">
             <span class="graph-detail-seal">图</span>
-            <h2>正在切换为普通用户视图</h2>
+            <h2>当前为游客视图</h2>
             <p>管理员来源标识已隐藏，正在重新读取公开的一跳关系。</p>
           </div>
         `;
@@ -900,77 +940,89 @@
     error.hidden = !message;
   }
 
-  function setLoginSubmitting(submitting) {
+  function setLoginSubmitting(submitting, activeRole = "") {
     state.loginSubmitting = submitting;
-    const button = $("loginSubmit");
-    const label = $("loginSubmitText");
-    if (button) button.disabled = submitting;
-    if (label) label.textContent = submitting ? "正在登录…" : "登录系统";
-  }
-
-  function renderLoginRole() {
-    const role = ROLE_META[state.loginRole] ? state.loginRole : "user";
-    document.querySelectorAll("[data-login-role]").forEach((button) => {
-      const active = button.dataset.loginRole === role;
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-selected", active ? "true" : "false");
+    document.querySelectorAll("[data-experience-role]").forEach((button) => {
+      const active = button.dataset.experienceRole === activeRole;
+      const defaultLabel = button.dataset.experienceRole === "superadmin" ? "验证进入 →" : "进入 →";
+      button.disabled = submitting;
+      button.classList.toggle("is-entering", submitting && active);
+      const label = button.querySelector(".login-experience-enter");
+      if (label) label.textContent = submitting && active ? "正在进入…" : defaultLabel;
     });
-    const note = $("loginRoleNote");
-    if (note) {
-      note.textContent = role === "admin"
-        ? "系统管理员可进入知识库管理，执行文献导入、证据与事实审核以及版本发布。"
-        : "普通用户可访问首页、智能助手与知识图谱，不具备知识库管理权限。";
-    }
-    const list = $("loginAccountList");
-    if (!list) return;
-    if (!state.loginAccountsLoaded) {
-      list.innerHTML = '<span class="login-account-loading">正在读取演示账号…</span>';
-      return;
-    }
-    const accounts = state.loginAccounts.filter((account) => account.role === role);
-    if (!accounts.length) {
-      list.innerHTML = '<span class="login-account-loading">当前身份暂无演示账号，请直接输入账号。</span>';
-      return;
-    }
-    list.innerHTML = accounts.map((account) => `
-      <button class="login-account-chip" type="button" data-login-account="${esc(account.username)}" data-account-role="${esc(account.role)}">
-        <b>${esc(account.username)}</b>
-        <small>${esc(account.display_name || account.role_label || "")}</small>
-      </button>
-    `).join("");
   }
 
-  function setLoginRole(role, { clearUsername = false } = {}) {
-    if (!ROLE_META[role]) return;
-    state.loginRole = role;
-    if (clearUsername) {
-      const username = $("loginUsername");
-      const password = $("loginPassword");
-      if (username) username.value = "";
-      if (password) password.value = "";
+  function setSuperAdminLoginError(message = "") {
+    const error = $("superAdminLoginError");
+    if (!error) return;
+    error.textContent = message;
+    error.hidden = !message;
+  }
+
+  function openSuperAdminLogin() {
+    const dialog = $("superAdminLoginDialog");
+    const input = $("superAdminPassword");
+    setLoginError("");
+    setSuperAdminLoginError("");
+    if (input) input.value = "";
+    if (!dialog) return;
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute("open", "");
+    }
+    window.requestAnimationFrame(() => input?.focus());
+  }
+
+  function closeSuperAdminLogin() {
+    if (state.loginSubmitting) return;
+    const dialog = $("superAdminLoginDialog");
+    const input = $("superAdminPassword");
+    if (input) input.value = "";
+    setSuperAdminLoginError("");
+    if (dialog?.open && typeof dialog.close === "function") dialog.close();
+    else dialog?.removeAttribute("open");
+  }
+
+  async function submitSuperAdminLogin(event) {
+    event.preventDefault();
+    if (state.loginSubmitting) return;
+    const input = $("superAdminPassword");
+    const password = String(input?.value || "");
+    if (!password) {
+      setSuperAdminLoginError("请输入超级管理员密码。");
+      input?.focus();
+      return;
     }
     setLoginError("");
-    renderLoginRole();
-  }
-
-  async function loadLoginAccounts() {
-    if (state.loginAccountsLoaded) return;
+    setSuperAdminLoginError("");
+    setLoginSubmitting(true, "superadmin");
     try {
-      const response = await fetch("/api/auth/accounts", {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
         cache: "no-store",
         credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "superadmin01", password, role: "superadmin" }),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = await response.json();
-      state.loginAccounts = Array.isArray(payload.accounts) ? payload.accounts : [];
-      state.loginAccountsLoaded = true;
-      renderLoginRole();
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.detail || "超级管理员密码不正确。");
+      }
+      const dialog = $("superAdminLoginDialog");
+      if (dialog?.open && typeof dialog.close === "function") dialog.close();
+      else dialog?.removeAttribute("open");
+      if (input) input.value = "";
+      await enterAuthenticatedApp(payload);
+      toast("已进入超级管理员工作区");
     } catch (error) {
-      state.loginAccountsLoaded = true;
-      state.loginAccounts = [];
-      renderLoginRole();
-      setLoginError("演示账号列表加载失败，可直接输入账号和密码登录。");
-      console.warn("登录账号列表加载失败", error);
+      setSuperAdminLoginError(String(error?.message || "验证失败，请稍后重试。"));
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    } finally {
+      setLoginSubmitting(false);
     }
   }
 
@@ -978,13 +1030,16 @@
     state.authenticated = false;
     state.username = "";
     state.displayName = "";
+    const superDialog = $("superAdminLoginDialog");
+    if (superDialog?.open && typeof superDialog.close === "function") superDialog.close();
+    else superDialog?.removeAttribute("open");
+    setSuperAdminLoginError("");
     document.body.classList.remove("auth-ready");
     document.body.classList.add("auth-pending");
     const screen = $("loginScreen");
     if (screen) screen.setAttribute("aria-hidden", "false");
     setLoginError(message);
-    renderLoginRole();
-    loadLoginAccounts().catch(() => {});
+    setLoginSubmitting(false);
   }
 
   async function initializeAuthenticatedApp() {
@@ -1029,49 +1084,30 @@
     await initializeAuthenticatedApp();
   }
 
-  async function submitLogin(event) {
-    event.preventDefault();
-    if (state.loginSubmitting) return;
-    const usernameInput = $("loginUsername");
-    const passwordInput = $("loginPassword");
-    const username = String(usernameInput?.value || "").trim();
-    const password = String(passwordInput?.value || "");
-    if (!username) {
-      setLoginError("请输入登录账号。");
-      usernameInput?.focus();
-      return;
-    }
-    if (!password) {
-      setLoginError("请输入登录密码。");
-      passwordInput?.focus();
+  async function enterExperienceAccount(role) {
+    if (state.loginSubmitting || !ROLE_META[role]) return;
+    if (role === "superadmin") {
+      openSuperAdminLogin();
       return;
     }
     setLoginError("");
-    setLoginSubmitting(true);
+    setLoginSubmitting(true, role);
     try {
-      const response = await fetch("/api/auth/login", {
+      const response = await fetch("/api/auth/enter", {
         method: "POST",
         cache: "no-store",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username,
-          password,
-          role: state.loginRole,
-        }),
+        body: JSON.stringify({ role }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(payload.detail || `登录失败（HTTP ${response.status}）`);
+        throw new Error(payload.detail || `进入失败（HTTP ${response.status}）`);
       }
       await enterAuthenticatedApp(payload);
-      toast(`欢迎，${payload.display_name || payload.username}`);
+      toast(`已进入${ROLE_META[payload.role]?.label || "体验"}工作区`);
     } catch (error) {
-      setLoginError(String(error?.message || "登录失败，请稍后重试。"));
-      if (passwordInput) {
-        passwordInput.focus();
-        passwordInput.select();
-      }
+      setLoginError(String(error?.message || "进入系统失败，请稍后重试。"));
     } finally {
       setLoginSubmitting(false);
     }
@@ -1557,14 +1593,14 @@
   }
 
   async function publishKbRelease(releaseId) {
-    if (!isAdmin() || !releaseId) return;
+    if (!requireSuperAdmin() || !releaseId) return;
     if (!window.confirm(`确认将 ${releaseId} 发布为活动版本？\\n\\n系统会先完整校验并预热知识库与图谱；失败时继续使用当前版本。`)) return;
     const kb = state.kb;
     kb.releaseAction = releaseId;
     renderKbReleases({ active: kb.publication, items: kb.releases });
     showKbImportBanner("正在发布活动版本", `${releaseId} · 完整校验与索引预热可能需要数秒。`);
     try {
-      const params = new URLSearchParams({ confirm: "true", actor: "系统管理员" });
+      const params = new URLSearchParams({ confirm: "true", actor: "超级管理员" });
       const response = await fetch(`/api/admin/kb/releases/${encodeURIComponent(releaseId)}/publish?${params.toString()}`, {
         method: "POST",
         cache: "no-store",
@@ -1589,7 +1625,7 @@
   }
 
   async function rollbackKbPublication(targetReleaseId = "") {
-    if (!isAdmin()) return;
+    if (!requireSuperAdmin()) return;
     const target = String(targetReleaseId || "").trim();
     const active = state.kb.publication || {};
     const targetLabel = target || active.previous_release_id || "基线 v30";
@@ -1599,7 +1635,7 @@
     renderKbReleases({ active: kb.publication, items: kb.releases });
     showKbImportBanner("正在回滚活动版本", `${targetLabel} · 正在校验并预热目标索引。`);
     try {
-      const params = new URLSearchParams({ confirm: "true", actor: "系统管理员" });
+      const params = new URLSearchParams({ confirm: "true", actor: "超级管理员" });
       if (target) params.set("target_release_id", target);
       const response = await fetch(`/api/admin/kb/publication/rollback?${params.toString()}`, {
         method: "POST",
@@ -1755,7 +1791,7 @@
         <span class="kb-detail-seal">证</span>
         <h2>选择一篇文献</h2>
         <p>查看章节层级、证据数量、结构化事实与原始来源信息。</p>
-        <small>普通用户无法访问本页或调用知识库接口。</small>
+        <small>游客无法访问本页；管理员仅可只读查看。</small>
       </div>
     `;
   }
@@ -2571,6 +2607,7 @@
   }
 
   function openKbAssetEditor(kind, item = null) {
+    if (!requireSuperAdmin()) return;
     if (!["evidence", "facts"].includes(kind)) return;
     if (!state.kb.selectedId) return;
     const dialog = $("kbAssetEditDialog");
@@ -2616,6 +2653,7 @@
 
   async function saveKbAssetDraft(event) {
     event.preventDefault();
+    if (!requireSuperAdmin()) return;
     const editor = state.kb.editor;
     if (!editor.kind || editor.running || !state.kb.selectedId) return;
     const form = $("kbAssetEditForm");
@@ -2693,6 +2731,7 @@
   }
 
   async function deleteKbAssetRecord(kind, targetId) {
+    if (!requireSuperAdmin()) return;
     const item = currentKbAsset(kind, targetId);
     if (!item) return;
     const isEvidence = kind === "evidence";
@@ -2717,6 +2756,7 @@
   }
 
   async function discardKbEditDraft(draftId) {
+    if (!requireSuperAdmin()) return;
     if (!draftId) return;
     if (!window.confirm("撤销这条草稿并恢复到已发布数据？")) return;
     try {
@@ -2738,6 +2778,7 @@
   }
 
   function openKbDeleteDialog(docId, title) {
+    if (!requireSuperAdmin()) return;
     const dialog = $("kbDeleteDialog");
     if (!dialog) return;
     const targetId = Number(docId);
@@ -2761,6 +2802,7 @@
   }
 
   function openKbRiskReview(groupId, status = "confirmed") {
+    if (!requireSuperAdmin()) return;
     const group = currentKbRiskGroup(groupId);
     const dialog = $("kbRiskReviewDialog");
     if (!group || !dialog) return;
@@ -2798,6 +2840,7 @@
 
   async function saveKbRiskReview(event) {
     event.preventDefault();
+    if (!requireSuperAdmin()) return;
     const target = state.kb.riskReviewTarget;
     if (!target || state.kb.riskReviewRunning) return;
     const status = String($("kbRiskReviewStatus")?.value || "confirmed");
@@ -2847,6 +2890,7 @@
   }
 
   async function confirmKbDeleteDocument() {
+    if (!requireSuperAdmin()) return;
     const target = state.kb.deleteTarget;
     if (!target || state.kb.deleteRunning) return;
     const button = $("kbDeleteConfirmBtn");
@@ -3108,6 +3152,7 @@
   }
 
   async function recoverKbImportLeases() {
+    if (!requireSuperAdmin()) return;
     const kb = state.kb;
     if (kb.importJobAction) return;
     if (!window.confirm("确认回收所有租约已超时的构建任务？回收后任务会重新排队，旧 worker 不能再写入结果。")) return;
@@ -3304,6 +3349,7 @@
   }
 
   function requestKbRevision(docId, fileName = "") {
+    if (!requireSuperAdmin()) return;
     const targetId = Number(docId);
     if (!Number.isFinite(targetId)) return;
     const input = $("kbImportInput");
@@ -3317,6 +3363,7 @@
   }
 
   async function runKbImportAction(docId, action) {
+    if (["revision", "retry", "delete", "restore"].includes(action) && !requireSuperAdmin()) return;
     const id = Number(docId);
     if (!Number.isFinite(id) || state.kb.importJobAction) return;
     const job = state.kb.importJobs.find((item) => Number(item.doc_id) === id);
@@ -3361,7 +3408,7 @@
     }
     let reason = "";
     if (action === "delete") {
-      const supplied = window.prompt("请输入软删除原因（保留原文与历史来源）", "管理员软删除");
+      const supplied = window.prompt("请输入软删除原因（保留原文与历史来源）", "超级管理员软删除");
       if (supplied === null) return;
       reason = supplied.trim();
     }
@@ -3425,7 +3472,7 @@
   }
 
   async function stageKbImportFile(file, revisionOf = null) {
-    if (!isAdmin() || !file) return;
+    if (!requireSuperAdmin() || !file) return;
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
       showKbImportBanner("文件格式不支持", "当前只接受 PDF 文献。", "is-error");
       return;
@@ -3550,7 +3597,7 @@
     ].join("");
     const applyButton = $("kbReviewApplyBtn");
     if (applyButton) {
-      applyButton.disabled = !data.can_apply || Boolean(review.action);
+      applyButton.disabled = isSuperAdmin() && (!data.can_apply || Boolean(review.action));
       applyButton.textContent = applied ? "审核结果已应用" : (review.action === "apply" ? "正在应用…" : "应用审核结果");
     }
     $("kbReviewTitle").textContent = review.releaseId ? `事实审核 · ${review.releaseId}` : "待审事实";
@@ -3712,8 +3759,8 @@
     const count = review.selected.size;
     const approve = $("kbReviewApproveSelectedBtn");
     const reject = $("kbReviewRejectSelectedBtn");
-    if (approve) approve.disabled = count === 0 || Boolean(review.action);
-    if (reject) reject.disabled = count === 0 || Boolean(review.action);
+    if (approve) approve.disabled = isSuperAdmin() && (count === 0 || Boolean(review.action));
+    if (reject) reject.disabled = isSuperAdmin() && (count === 0 || Boolean(review.action));
     if (approve) approve.textContent = count ? `批准选中 ${count}` : "批准选中";
     if (reject) reject.textContent = count ? `驳回选中 ${count}` : "驳回选中";
   }
@@ -3828,6 +3875,7 @@
   }
 
   async function decideKbReviewCandidates(candidateIds, action, note = "", extra = {}) {
+    if (!requireSuperAdmin()) return null;
     const review = state.kb.factReview;
     if (!review.releaseId || !candidateIds.length || review.action) return null;
     review.action = `${action}:${candidateIds.join(",")}`;
@@ -3868,6 +3916,7 @@
   }
 
   async function runKbReviewAction(action, candidateId = "") {
+    if (action !== "cancel-edit" && !requireSuperAdmin()) return;
     const review = state.kb.factReview;
     const id = String(candidateId || review.selectedId || "").trim();
     if (!id) return;
@@ -3908,13 +3957,14 @@
   }
 
   async function applyKbReview() {
+    if (!requireSuperAdmin()) return;
     const review = state.kb.factReview;
     if (!review.releaseId || review.action) return;
     if (!window.confirm("确认应用当前审核结果？这会重写隔离发布目录中的事实表，但不会切换活动版本。")) return;
     review.action = "apply";
     renderKbReviewSummary();
     try {
-      const params = new URLSearchParams({ actor: "系统管理员" });
+      const params = new URLSearchParams({ actor: "超级管理员" });
       const response = await fetch(`/api/admin/kb/releases/${encodeURIComponent(review.releaseId)}/review/apply?${params.toString()}`, {
         method: "POST",
         cache: "no-store",
@@ -3946,6 +3996,7 @@
   }
 
   async function bulkReviewSelected(action) {
+    if (!requireSuperAdmin()) return;
     const review = state.kb.factReview;
     const ids = [...review.selected];
     if (!ids.length) return;
@@ -3991,7 +4042,7 @@
     ].join("");
     const applyButton = $("kbNormalizationApplyBtn");
     if (applyButton) {
-      applyButton.disabled = !data.can_apply || Boolean(review.action);
+      applyButton.disabled = isSuperAdmin() && (!data.can_apply || Boolean(review.action));
       applyButton.textContent = applied ? "归一化决定已应用" : (review.action === "apply" ? "正在应用…" : "应用归一化决定");
     }
     $("kbNormalizationTitle").textContent = review.releaseId ? `归一化审核 · ${review.releaseId}` : "待确认词项";
@@ -4178,6 +4229,7 @@
   }
 
   async function decideKbNormalization(candidateIds, action, note = "", editedCanonical = "") {
+    if (!requireSuperAdmin()) return null;
     const review = state.kb.normalizationReview;
     if (!review.releaseId || !candidateIds.length || review.action) return null;
     review.action = `${action}:${candidateIds.length}`;
@@ -4213,6 +4265,7 @@
   }
 
   async function runKbNormalizationAction(action, candidateId = "") {
+    if (!requireSuperAdmin()) return;
     const review = state.kb.normalizationReview;
     const id = String(candidateId || review.selectedId || "").trim();
     if (!id) return;
@@ -4234,6 +4287,7 @@
   }
 
   async function approveAllPendingNormalization() {
+    if (!requireSuperAdmin()) return;
     const review = state.kb.normalizationReview;
     if (!review.releaseId || review.action) return;
     const ids = [];
@@ -4260,13 +4314,14 @@
   }
 
   async function applyKbNormalization() {
+    if (!requireSuperAdmin()) return;
     const review = state.kb.normalizationReview;
     if (!review.releaseId || review.action) return;
     if (!window.confirm("确认应用归一化决定？系统会重建隔离版本的事实表，并重新生成事实审核候选；R13 活动知识库不会立即改变。")) return;
     review.action = "apply";
     renderKbNormalizationSummary();
     try {
-      const params = new URLSearchParams({ actor: "系统管理员" });
+      const params = new URLSearchParams({ actor: "超级管理员" });
       const response = await fetch(`/api/admin/kb/releases/${encodeURIComponent(review.releaseId)}/normalization/review/apply?${params.toString()}`, {
         method: "POST",
         cache: "no-store",
@@ -5120,7 +5175,7 @@
         ${Number(stats.relations_total || 0) > relations.length ? `<p class="graph-detail-more">共 ${fmtCount(stats.relations_total)} 组关系，当前显示前 ${relations.length} 组；使用搜索或关系查询可继续定位。</p>` : ""}
       </div>
       <div class="graph-detail-note">
-        <span>${isAdmin() ? "管理员视图" : "普通用户视图"}</span>
+        <span>${isAdmin() ? "管理员视图" : "游客视图"}</span>
         <p>${isAdmin() ? "可执行两跳、关系过滤与路径查询；内部事实编号和证据 UID 仅用于回溯。" : "仅展示一跳关系、原文证据、文献标题和页码；不返回内部 UID、检索分数和候选池。"}</p>
       </div>
     `;
@@ -5203,7 +5258,7 @@
       const payload = await response.json().catch(() => ({}));
       if (response.status === 403 && depth === 2) {
         state.graph.depth = 1;
-        toast("两跳查询需要系统管理员权限，已回到一跳视图");
+        toast("两跳查询需要管理员权限，已回到一跳视图");
         return selectGraphEntity(name, { depth: 1 });
       }
       if (!response.ok) throw new Error(graphErrorDetail(payload, response.status));
@@ -6656,32 +6711,19 @@
   }
 
   function bindEvents() {
-    $("loginForm").addEventListener("submit", submitLogin);
-    document.querySelectorAll("[data-login-role]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const nextRole = String(button.dataset.loginRole || "user");
-        if (nextRole !== state.loginRole) setLoginRole(nextRole, { clearUsername: true });
-      });
-    });
-    $("loginAccountList").addEventListener("click", (event) => {
-      const button = event.target.closest("[data-login-account]");
+    const loginExperienceList = $("loginExperienceList");
+    loginExperienceList.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-experience-role]");
       if (!button) return;
-      const role = String(button.dataset.accountRole || "");
-      if (ROLE_META[role] && role !== state.loginRole) setLoginRole(role);
-      const username = $("loginUsername");
-      const password = $("loginPassword");
-      if (username) username.value = String(button.dataset.loginAccount || "");
-      setLoginError("");
-      if (password) password.focus();
+      enterExperienceAccount(String(button.dataset.experienceRole || "")).catch(() => {});
     });
-    $("loginPasswordToggle").addEventListener("click", () => {
-      const input = $("loginPassword");
-      const button = $("loginPasswordToggle");
-      if (!input || !button) return;
-      const reveal = input.type === "password";
-      input.type = reveal ? "text" : "password";
-      button.textContent = reveal ? "隐藏" : "显示";
-      button.setAttribute("aria-label", reveal ? "隐藏密码" : "显示密码");
+    $("superAdminLoginForm").addEventListener("submit", (event) => {
+      submitSuperAdminLogin(event).catch(() => {});
+    });
+    $("superAdminLoginCancelBtn").addEventListener("click", closeSuperAdminLogin);
+    $("superAdminLoginDialog").addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeSuperAdminLogin();
     });
     $("logoutBtn").addEventListener("click", () => {
       logoutCurrentAccount().catch(() => {});
@@ -6753,7 +6795,7 @@
     });
     $("roleSelect").addEventListener("change", (event) => {
       event.target.value = state.role;
-      toast("当前身份由登录账号决定，请退出后使用对应账号登录");
+      toast("当前身份由体验账户决定，请退出后重新选择体验账户");
     });
     let kbSearchTimer = 0;
     $("kbSearchInput").addEventListener("input", (event) => {
@@ -6771,6 +6813,7 @@
       refreshKnowledgeBase().catch(() => {});
     });
     $("kbImportBtn").addEventListener("click", () => {
+      if (!requireSuperAdmin()) return;
       state.kb.revisionTarget = null;
       showKbImportBanner("准备导入新文献", "请选择 PDF 文件；系统会先做 SHA-256 去重并预留 doc_id。");
       $("kbImportInput").click();
@@ -7245,7 +7288,8 @@
     loadSettings();
     bindEvents();
     applyRole();
-    renderLoginRole();
+    setLoginError("");
+    setLoginSubmitting(false);
     const session = await syncRoleFromServer();
     if (!session?.authenticated) return;
     await enterAuthenticatedApp(session);

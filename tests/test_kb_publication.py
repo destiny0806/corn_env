@@ -301,7 +301,7 @@ class KnowledgePublicationTest(unittest.TestCase):
         ), patch.object(server, "RUNTIME_DATA", None):
             switched = client.post(
                 "/api/auth/login",
-                json={"username": "admin01", "password": "Shihe@Admin1", "role": "admin"},
+                json={"username": "superadmin01", "password": "qazwsx123", "role": "superadmin"},
             )
             self.assertEqual(switched.status_code, 200)
 
